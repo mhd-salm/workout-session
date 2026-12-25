@@ -1,10 +1,10 @@
 // Draws the person from body.js, their equipment and the room with three.js.
 import * as THREE from 'three'
 import { correction, createRig, loadBody } from './body'
-import { HELPERS, MISTAKES, POSES, solve } from './poses'
+import { MISTAKES, POSES, solve } from './poses'
+import { LEAD, musclesOf } from './tension'
 
 const { Vector3: V, Color, Matrix4, Quaternion } = THREE
-const ACTIVE = new Color('#ee4a17'), HELPER = new Color('#f2a52c')
 
 // Skin, hair, brows, lips, shorts and shoes are coloured by where they sit on the body.
 const LOOK = /* glsl */`
@@ -13,9 +13,9 @@ const LOOK = /* glsl */`
   float fine = sin(q.x * 31.0 + q.z * 17.0) * sin(q.y * 27.0 + q.z * 23.0);
   vec3 tone = vec3(0.56, 0.325, 0.22);
   float crease = clamp((vLook.y - 0.5) * 2.0, -1.0, 1.0);
-  tone *= 1.0 - 0.42 * smoothstep(0.03, 0.7, crease) + 0.16 * smoothstep(0.02, 0.6, -crease);
+  tone *= 1.0 - 0.48 * smoothstep(0.03, 0.6, crease) + 0.2 * smoothstep(0.02, 0.5, -crease);
   tone = mix(tone, tone * vec3(1.05, 0.86, 0.82), 0.5 + 0.5 * grain * 0.5);
-  float rough = 0.56 + 0.06 * grain;
+  float rough = 0.52 + 0.05 * grain;
   // Head
   vec3 h = q - eye;
   float side = abs(q.z);
@@ -45,18 +45,35 @@ const LOOK = /* glsl */`
     rough = 0.8;
   }
   diffuseColor.rgb = tone;
-  float glow = smoothstep(0.08, 0.6, vWork.x) * effort;
-  float help = smoothstep(0.1, 0.65, vWork.y) * (0.42 + 0.33 * effort);
-  float depth = 1.0 - 0.45 * smoothstep(0.02, 0.6, crease);
-  float cloth = step(0.5, vLook.x) * 0.5;
-  diffuseColor.rgb = mix(diffuseColor.rgb, helperColor * depth, help * (1.0 - cloth));
-  diffuseColor.rgb = mix(diffuseColor.rgb, activeColor * depth, glow * (1.0 - cloth));
+  // Live tension: pale yellow is light work, orange is working, deep red is the hardest.
+  // Crisp edges with a thin dark outline, so each muscle reads as its own shape.
+  float heat = vHeat.y / max(vHeat.z, 0.001);
+  float cover = smoothstep(0.26, 0.40, vHeat.x) * smoothstep(0.0, 0.3, heat);
+  float rim = smoothstep(0.14, 0.28, vHeat.x) * (1.0 - smoothstep(0.34, 0.5, vHeat.x)) * smoothstep(0.0, 0.3, heat);
+  vec3 hot = mix(vec3(0.93, 0.66, 0.16), vec3(0.93, 0.33, 0.03), smoothstep(0.25, 0.6, heat));
+  hot = mix(hot, vec3(0.80, 0.025, 0.015), smoothstep(0.55, 0.95, heat));
+  float depth = 1.0 - 0.62 * smoothstep(0.02, 0.5, crease) + 0.15 * smoothstep(0.02, 0.5, -crease);
+  float cloth = step(0.5, vLook.x) * 0.35;
+  diffuseColor.rgb = mix(diffuseColor.rgb, hot * depth, cover * (0.55 + 0.45 * smoothstep(0.1, 0.6, heat)) * (1.0 - cloth));
+  diffuseColor.rgb *= 1.0 - 0.3 * rim * (1.0 - cloth);
+`
+
+// Each spot belongs to up to two muscles. A muscle also swells a little as it tightens.
+const TENSE = /* glsl */`#include <begin_vertex>
+  int m1 = int(muscle.x + 0.5), m2 = int(muscle.z + 0.5);
+  bool leads = position.z * leadSide >= 0.0;
+  vec2 share = muscle.yw / 255.0;
+  vec2 pull = leads ? vec2(lead[m1], lead[m2]) : vec2(other[m1], other[m2]);
+  share *= step(0.001, pull);
+  vHeat = vec3(max(share.x, share.y), dot(share, pull), share.x + share.y);
+  transformed += objectNormal * 0.5 * dot(share, pull * pull) * step(look.x, 0.001);
+  vLook = vec2(look.x * 255.0, look.y);
+  vRest = position;
 `
 
 export async function createFigure(canvas, id, changed) {
   const person = await loadBody()
   const def = POSES[id]
-  const helpers = HELPERS[id] ?? []
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -64,8 +81,8 @@ export async function createFigure(canvas, id, changed) {
   renderer.toneMapping = THREE.NeutralToneMapping
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(24, 1, 10, 3000)
-  scene.add(new THREE.HemisphereLight('#ffffff', '#b9a99b', 1.7))
-  const sun = new THREE.DirectionalLight('#fff4e6', 2.7)
+  scene.add(new THREE.HemisphereLight('#ffffff', '#a8988b', 1.15))
+  const sun = new THREE.DirectionalLight('#fff4e6', 3.3)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 700 })
@@ -73,25 +90,28 @@ export async function createFigure(canvas, id, changed) {
   sun.shadow.normalBias = 0.9
   scene.add(sun, sun.target)
   // One soft light follows the camera, so no side is ever in the dark; another edges the body from behind.
-  const fill = new THREE.DirectionalLight('#ffffff', 0.9), edge = new THREE.DirectionalLight('#dcebff', 1.3)
+  const fill = new THREE.DirectionalLight('#ffffff', 0.9), edge = new THREE.DirectionalLight('#dcebff', 2)
   scene.add(fill, fill.target, edge, edge.target)
 
-  // Working muscles brighten with effort, so it is blended while drawing.
-  const effortNow = { value: 0.8 }
+  // Tension per muscle, on the leading side and the other one. Set on every frame.
+  const lead = { value: new Float32Array(person.muscles.length) }, other = { value: new Float32Array(person.muscles.length) }
+  const leadSide = { value: 1 }
   const eyeAt = person.joints.eyeR
   const bodyMaterial = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })
   bodyMaterial.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      effort: effortNow, activeColor: { value: ACTIVE }, helperColor: { value: HELPER }, eye: { value: new V(eyeAt[0], eyeAt[1], 0) },
+      lead, other, leadSide, eye: { value: new V(eyeAt[0], eyeAt[1], 0) },
       hem: { value: new V(-13, 17.5, person.floor) }, lipY: { value: 6.6 },
     })
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 work;\nattribute vec2 look;\nvarying vec2 vWork;\nvarying vec2 vLook;\nvarying vec3 vRest;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWork = work;\nvLook = vec2(look.x * 255.0, look.y);\nvRest = position;')
+      
+.replace('#include <common>', `#include <common>\nattribute vec4 muscle;\nattribute vec2 look;\nuniform float lead[${person.muscles.length}];\nuniform float other[${person.muscles.length}];\nuniform float leadSide;\nvarying vec3 vHeat;\nvarying vec2 vLook;\nvarying vec3 vRest;`)
+      .replace('#include <begin_vertex>', TENSE)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float effort;\nuniform float lipY;\nuniform vec3 activeColor;\nuniform vec3 helperColor;\nuniform vec3 eye;\nuniform vec3 hem;\nvarying vec2 vWork;\nvarying vec2 vLook;\nvarying vec3 vRest;')
+      .replace('#include <common>', '#include <common>\nuniform float lipY;\nuniform vec3 eye;\nuniform vec3 hem;\nvarying vec3 vHeat;\nvarying vec2 vLook;\nvarying vec3 vRest;')
       .replace('#include <color_fragment>', LOOK)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += hot * cover * (1.0 - cloth) * 0.28 * smoothstep(0.55, 1.0, heat);')
   }
   const solid = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...more })
   const add = (geometry, material) => {
@@ -114,22 +134,15 @@ export async function createFigure(canvas, id, changed) {
   }
   const rig = createRig(person, { R: shapeOf('R'), L: shapeOf('L') })
   const skin = new THREE.BufferGeometry()
-  const count = person.count, work = new Uint8Array(count * 2)
-  const rank = person.muscles.map((name) => (def.muscles.includes(name) ? 1 : helpers.includes(name) ? 2 : 0))
-  for (let i = 0; i < count; i++) {
-    if (idle && person.position[i * 3 + 2] < -17) continue
-    for (const k of [0, 2]) {
-      const r = rank[person.muscle[i * 4 + k]]
-      if (r) work[i * 2 + r - 1] = Math.max(work[i * 2 + r - 1], person.muscle[i * 4 + k + 1])
-    }
-  }
+  const count = person.count, muscle = person.muscle.slice()
+  if (idle) for (let i = 0; i < count; i++) if (person.position[i * 3 + 2] < -17) muscle.fill(0, i * 4, i * 4 + 4)
   const attribute = (name, array, size, normalized) => skin.setAttribute(name, new THREE.BufferAttribute(array, size, normalized))
   attribute('position', person.position, 3)
   attribute('normal', person.normal, 3)
   attribute('skinIndex', person.skinIndex, 4)
   attribute('skinWeight', person.skinWeight, 4, true)
   attribute('look', person.look, 2, true)
-  attribute('work', work, 2, true)
+  attribute('muscle', muscle, 4)
   skin.setIndex(new THREE.BufferAttribute(person.faces, 1))
   // Skin corrections at a few moments of the movement, blended in between.
   const steps = def.hold ? [0] : def.loop ? [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1] : [0, 0.25, 0.5, 0.75, 1]
@@ -202,7 +215,7 @@ export async function createFigure(canvas, id, changed) {
   if (def.wall) {
     // One-sided, so it never blocks the view from behind.
     const plane = new THREE.PlaneGeometry(130, 190)
-    if (def.wall.x) plane.rotateY(-Math.PI / 2)
+    if (def.wall.x) plane.rotateY(def.wall.x > 0 ? -Math.PI / 2 : Math.PI / 2)
     plane.translate(def.wall.x ?? 0, 95, def.wall.z ?? 0)
     add(plane, new THREE.MeshLambertMaterial({ color: '#c9d2cc', emissive: '#c9d2cc', emissiveIntensity: 0.22 })).castShadow = false
   }
@@ -245,9 +258,15 @@ export async function createFigure(canvas, id, changed) {
 
   return {
     // view: { yaw, pitch } in degrees and zoom; pulse 0 to 1 makes the red spots throb.
-    draw(t, { yaw, pitch, zoom }, { breath = 0.5, effort = 0.8, pulse = 0, ...pose } = {}) {
+    draw(t, { yaw, pitch, zoom }, { breath = 0.5, tension, pulse = 0, ...pose } = {}) {
       const p = solve(id, t, pose)
-      effortNow.value = 0.95 * effort
+      const [side, share] = LEAD[id] ?? ['R', 1]
+      leadSide.value = (side === 'R') === !pose.mirrored ? 1 : -1
+      person.muscles.forEach((name, i) => {
+        const pull = tension?.[name] ?? (tension || !musclesOf(id).includes(name) ? 0 : 0.7)
+        lead.value[i] = pull
+        other.value[i] = pull * share
+      })
       if (pose.wrong > 0) mistake ??= prepare(1).then(() => { if (!closed) changed?.() })
       rig.pose(p, breath)
       blend(t, pose.wrong ?? 0, pose.mirrored)

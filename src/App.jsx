@@ -1,35 +1,43 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { cloudReady, useCloud } from './cloud'
 import { FORMS } from './forms'
-import { DAYS, LOADS, WORKOUTS, findExercise, findWorkout, workoutForDay } from './plan'
-import { countDone, dateKey, exportData, fromKey, lastTime, mergeBackup, readBackup, sessionDone, useStore, weekOf, weekday } from './store'
+import { DAYS, DEFAULT_KG, heavier, library, lighter, loadText } from './plan'
+import Plan, { target } from './PlanScreen'
+import Progress from './Progress'
+import Settings from './Settings'
+import { advice } from './stats'
+import { change, countDone, dateKey, exportData, fromKey, lastTime, mergeBackup, readBackup, sessionDone, useStore, weekOf, weekday } from './store'
 
 // The 3D figure is a big download, so it only loads when an exercise is opened.
 const Demo = lazy(() => import('./Demo'))
 
 const longDate = (d) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 const unitOf = (ex) => (ex.unit === 'sec' ? 'sec' : 'reps')
-const target = (ex) =>
-  `${ex.sets} sets of ${ex.reps[0]} to ${ex.reps[1]} ${unitOf(ex)}${ex.side ? ' each side' : ''}`
 
 export default function App() {
   const [data, setData, saveFailed] = useStore()
   const [tab, setTab] = useState('workout')
   const [timer, setTimer] = useState(null)
+  const lib = useMemo(() => library(data), [data])
+  const cloud = useCloud(data, setData)
 
   return (
     <div className="app">
       <nav className="tabs" aria-label="Main">
-        {[['workout', 'Workout'], ['plan', 'Plan'], ['history', 'History']].map(([id, label]) => (
+        {[['workout', 'Workout'], ['progress', 'Progress'], ['plan', 'Plan'], ['history', 'History'], ['settings', 'Settings']].map(([id, label]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>
         ))}
       </nav>
       {saveFailed && <p className="warning" role="alert">This browser is blocking storage, so your sets will not be saved.</p>}
       <main>
-        {tab === 'workout' && <Workout data={data} setData={setData} startRest={(s) => { unlockSound(); setTimer({ end: Date.now() + s * 1000 }) }} />}
-        {tab === 'plan' && <Plan data={data} setData={setData} />}
-        {tab === 'history' && <History data={data} setData={setData} />}
+        {tab === 'workout' && <Workout data={data} setData={setData} lib={lib} startRest={(s) => { unlockSound(); setTimer({ end: Date.now() + s * 1000 }) }}
+          startWork={(s, name) => { unlockSound(); beep(880, 0.5); setTimer({ end: Date.now() + s * 1000, name }) }} />}
+        {tab === 'progress' && <Progress data={data} setData={setData} lib={lib} />}
+        {tab === 'plan' && <Plan data={data} setData={setData} lib={lib} />}
+        {tab === 'history' && <History data={data} setData={setData} lib={lib} cloud={cloud} />}
+        {tab === 'settings' && <Settings data={data} setData={setData} lib={lib} />}
       </main>
-      {timer && <RestTimer key={timer.end} end={timer.end} onExtend={() => setTimer({ end: Math.max(timer.end, Date.now()) + 30000 })} onClose={() => setTimer(null)} />}
+      {timer && <Timer key={timer.end} end={timer.end} name={timer.name} onExtend={() => setTimer({ end: Math.max(timer.end, Date.now()) + 30000 })} onClose={() => setTimer(null)} />}
     </div>
   )
 }
@@ -45,27 +53,40 @@ function useToday() {
   return today
 }
 
-function Workout({ data, setData, startRest }) {
+function Workout({ data, setData, lib, startRest, startWork }) {
   const today = useToday()
   const [picked, setPicked] = useState(null)
   const selected = picked ?? today
   const date = fromKey(selected)
   const isFuture = selected > today
 
-  const idFor = (key) => data.sessions[key]?.workoutId ?? workoutForDay(weekday(fromKey(key)), data.restDays) ?? 'rest'
+  const idFor = (key) => data.sessions[key]?.workoutId ?? lib.week[weekday(fromKey(key))]
   const workoutId = idFor(selected)
-  const workout = findWorkout(workoutId)
   const session = data.sessions[selected]
+  // The weight used that day decides its sets and reps. Logs from before weights were saved were all the default.
+  const onDay = (id) => {
+    const logged = session?.sets[id], ex = lib.exercise(id, session?.kg?.[id] ?? (countDone(logged) ? DEFAULT_KG : undefined))
+    return { ...ex, sets: Math.max(ex.sets, (logged ?? []).findLastIndex((r) => r != null) + 1) }
+  }
+  const planned = lib.workout(workoutId)
+  const workout = planned && { ...planned, exercises: planned.exercises.map((ex) => onDay(ex.id)) }
 
   const patchSession = (fn) => setData((d) => {
     const current = d.sessions[selected] ?? { workoutId, sets: {} }
-    return { ...d, sessions: { ...d.sessions, [selected]: fn(current) } }
+    return { ...d, sessions: { ...d.sessions, [selected]: { ...fn(current), at: Date.now() } } }
   })
   const setReps = (exId, index, reps) => patchSession((s) => {
-    const sets = Array.from({ length: findExercise(exId).sets }, (_, i) => s.sets[exId]?.[i] ?? null)
+    const sets = Array.from({ length: onDay(exId).sets }, (_, i) => s.sets[exId]?.[i] ?? null)
     sets[index] = reps
-    return { ...s, sets: { ...s.sets, [exId]: sets } }
+    return { ...s, sets: { ...s.sets, [exId]: sets }, kg: { ...s.kg, [exId]: s.kg?.[exId] ?? onDay(exId).kg } }
   })
+  // Today's weight is also the one to start with next time.
+  const setKg = (exId, kg) => {
+    if (selected === today) change(setData)((d) => ({ kg: { ...d.kg, [exId]: kg } }))
+    patchSession((s) => ({ ...s, kg: { ...s.kg, [exId]: kg } }))
+  }
+  const addSet = (ex, sets) => change(setData)((d) => ({ moreSets: { ...d.moreSets, [ex.id]: { kg: ex.kg, sets } } }))
+  const setFeel = (exId, feel) => patchSession((s) => ({ ...s, feel: { ...s.feel, [exId]: feel } }))
 
   const total = workout?.exercises.reduce((n, ex) => n + ex.sets, 0) ?? 0
   const done = workout?.exercises.reduce((n, ex) => n + countDone(session?.sets[ex.id]), 0) ?? 0
@@ -79,7 +100,7 @@ function Workout({ data, setData, startRest }) {
           const rest = idFor(key) === 'rest'
           return (
             <button key={key} aria-pressed={key === selected} aria-current={key === today ? 'date' : undefined}
-              aria-label={`${longDate(d)}, ${rest ? 'rest day' : findWorkout(idFor(key)).name}`}
+              aria-label={`${longDate(d)}, ${rest ? 'rest day' : lib.workout(idFor(key))?.name}`}
               onClick={() => setPicked(key === today ? null : key)}>
               <span>{DAYS[i].slice(0, 3)}</span>
               <b>{d.getDate()}</b>
@@ -97,7 +118,8 @@ function Workout({ data, setData, startRest }) {
           <label className="swap">
             Change workout
             <select value={workoutId} onChange={(e) => patchSession((s) => ({ ...s, workoutId: e.target.value }))}>
-              {WORKOUTS.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              {lib.workouts.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              {planned && !lib.workouts.some((w) => w.id === workoutId) && <option value={workoutId}>{planned.name} (as logged)</option>}
               <option value="rest">Rest day</option>
             </select>
           </label>
@@ -106,26 +128,26 @@ function Workout({ data, setData, startRest }) {
 
       {workout && (isFuture ? <p className="note">Preview. You can log this on the day.</p> : (
         <div className="progress">
-          <progress max={total} value={done} aria-label="Sets done" />
-          <span>{done === total ? 'All done. Good work.' : `${done} of ${total} sets`}</span>
+          <progress max={total || 1} value={done} aria-label="Sets done" />
+          <span>{total === 0 ? 'No exercises yet. Add some in Plan.' : done === total ? 'All done. Good work.' : `${done} of ${total} sets`}</span>
         </div>
       ))}
       </div>
 
       {workout && (
         <div>
-          <WarmUp key={`${selected}-${workoutId}-warmup`} steps={workout.warmup} done={!!session?.warmedUp} started={done > 0} readOnly={isFuture}
+          <WarmUp startWork={startWork} key={`${selected}-${workoutId}-warmup`} steps={workout.warmup} done={!!session?.warmedUp} started={done > 0} readOnly={isFuture}
             onDone={(warmedUp) => patchSession((s) => ({ ...s, warmedUp }))} />
-          <ExerciseList key={`${selected}-${workoutId}`} workout={workout} session={session}
+          <ExerciseList startWork={startWork} key={`${selected}-${workoutId}`} workout={workout} session={session}
             sessions={data.sessions} dayKey={selected} readOnly={isFuture}
-            setReps={setReps} startRest={startRest} />
+            setReps={setReps} addSet={addSet} setKg={setKg} setFeel={setFeel} startRest={startRest} />
         </div>
       )}
     </div>
   )
 }
 
-function WarmUp({ steps, done, started, readOnly, onDone }) {
+function WarmUp({ steps, done, started, readOnly, onDone, startWork }) {
   const [open, setOpen] = useState(!done && !started)
   const [shown, setShown] = useState(steps[0].id)
   return (
@@ -150,6 +172,7 @@ function WarmUp({ steps, done, started, readOnly, onDone }) {
                   <div className="move">
                     <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo id={step.id} name={step.name} /></Suspense>
                     <p>{step.tip}</p>
+                    {!readOnly && step.amount.endsWith(' sec') && <button className="start" onClick={() => startWork(parseInt(step.amount), step.name)}>Start {step.amount}</button>}
                   </div>
                 )}
               </li>
@@ -164,7 +187,7 @@ function WarmUp({ steps, done, started, readOnly, onDone }) {
   )
 }
 
-function ExerciseList({ workout, session, sessions, dayKey, readOnly, setReps, startRest }) {
+function ExerciseList({ workout, session, sessions, dayKey, readOnly, setReps, addSet, setKg, setFeel, startRest, startWork }) {
   const isDone = (ex) => countDone(session?.sets[ex.id]) >= ex.sets
   const [open, setOpen] = useState(() => workout.exercises.find((ex) => !isDone(ex))?.id ?? null)
 
@@ -181,7 +204,7 @@ function ExerciseList({ workout, session, sessions, dayKey, readOnly, setReps, s
   return (
     <ol className="exercises">
       {workout.exercises.map((ex) => (
-        <Exercise key={ex.id} ex={ex} sets={session?.sets[ex.id]} last={lastTime(sessions, ex.id, dayKey)}
+        <Exercise key={ex.id} startWork={startWork} ex={ex} addSet={(n) => addSet(ex, n)} feel={session?.feel?.[ex.id]} setKg={(kg) => setKg(ex.id, kg)} setFeel={(f) => setFeel(ex.id, f)} sets={session?.sets[ex.id]} last={lastTime(sessions, ex.id, dayKey)}
           open={open === ex.id} onToggle={() => setOpen(open === ex.id ? null : ex.id)}
           readOnly={readOnly} log={(i, reps) => log(ex, i, reps)} />
       ))}
@@ -189,40 +212,67 @@ function ExerciseList({ workout, session, sessions, dayKey, readOnly, setReps, s
   )
 }
 
-function Exercise({ ex, sets, last, open, onToggle, readOnly, log }) {
-  const done = countDone(sets)
-  const maxedOut = last && last.sets.length >= ex.sets && last.sets.every((r) => r != null && r >= ex.reps[1])
+function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet, setKg, setFeel, startWork }) {
+  const done = countDone(sets), weighted = ex.load !== 'body'
+  const tip = advice(ex, last), form = FORMS[ex.figure]
   return (
     <li className={done >= ex.sets ? 'exercise complete' : 'exercise'}>
       <h2>
         <button aria-expanded={open} onClick={onToggle}>
           <span className="name">{ex.name}</span>
-          <span className="load">{LOADS[ex.load]}</span>
+          <span className="load">{loadText(ex)}</span>
           <span className="target">{target(ex)}</span>
           <span className="count">{done}/{ex.sets}</span>
         </button>
       </h2>
       {open && (
         <div className="detail">
-          <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo id={ex.id} name={ex.name} avoid={FORMS[ex.id][2]} /></Suspense>
-          {last && <p className="last">Last time: {last.sets.map((r) => r ?? '–').join(', ')} {unitOf(ex)}</p>}
-          <p className={maxedOut ? 'harder now' : 'harder'}>
-            <b>{maxedOut ? 'Time to make it harder:' : `When every set reaches ${ex.reps[1]}:`}</b> {ex.harder}
-          </p>
+          {ex.figure && <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo key={ex.figure} id={ex.figure} name={ex.name} avoid={form[2]} /></Suspense>}
+          {last && <p className="last">Last time: {last.sets.map((r) => r ?? '–').join(', ')} {unitOf(ex)}{weighted && ` with ${loadText({ ...ex, kg: last.kg })}`}</p>}
+          {tip && (
+            <div className="harder now">
+              <p>{tip.text}{tip.harder && ` ${ex.harder}`}</p>
+              {tip.sets && !readOnly && <button onClick={() => addSet(tip.sets)}>Do {tip.sets} sets</button>}
+              {tip.kg && !readOnly && ex.kg !== tip.kg && <button onClick={() => setKg(tip.kg)}>Use {tip.kg} kg</button>}
+            </div>
+          )}
+          {!tip?.harder && <p className="harder"><b>{weighted ? 'No heavier weight?' : `When every set reaches ${ex.reps[1]}:`}</b> {ex.harder}</p>}
+          {weighted && !readOnly && <Weight ex={ex} setKg={setKg} />}
           {!readOnly && Array.from({ length: ex.sets }, (_, i) => (
-            <SetRow key={i} index={i} ex={ex} logged={sets?.[i] ?? null}
-              suggested={last?.sets[i] ?? ex.reps[0]} log={(reps) => log(i, reps)} />
+            <SetRow key={`${i}-${ex.kg}`} index={i} ex={ex} startWork={ex.unit === 'sec' && i === Array.from({ length: ex.sets }, (_, n) => sets?.[n] ?? null).indexOf(null) ? startWork : null} logged={sets?.[i] ?? null}
+              suggested={(ex.load === 'body' || last?.kg === ex.kg ? last?.sets[i] : null) ?? ex.reps[0]} log={(reps) => log(i, reps)} />
           ))}
-          <dl className="form">
-            {['Set up', 'Move', 'Avoid'].map((label, i) => <div key={label}><dt>{label}</dt><dd>{FORMS[ex.id][i]}</dd></div>)}
-          </dl>
+          {!readOnly && done > 0 && (
+            <div className="feel" role="group" aria-label="How did it feel?">
+              <span>How did it feel?</span>
+              {[['easy', 'Easy'], ['right', 'Just right'], ['hard', 'Hard']].map(([id, label]) => <button key={id} aria-pressed={feel === id} onClick={() => setFeel(feel === id ? 'right' : id)}>{label}</button>)}
+            </div>
+          )}
+          {form && (
+            <dl className="form">
+              {['Set up', 'Move', 'Avoid'].map((label, i) => <div key={label}><dt>{label}</dt><dd>{form[i]}</dd></div>)}
+            </dl>
+          )}
         </div>
       )}
     </li>
   )
 }
 
-function SetRow({ index, ex, logged, suggested, log }) {
+function Weight({ ex, setKg }) {
+  return (
+    <div className="set weight">
+      <span>Weight</span>
+      <div className="stepper">
+        <button aria-label={`Less weight, ${ex.name}`} disabled={!lighter(ex.kg)} onClick={() => setKg(lighter(ex.kg))}>−</button>
+        <output><b>{ex.kg}</b> kg{ex.load === 'pair' ? ' each' : ''}</output>
+        <button aria-label={`More weight, ${ex.name}`} disabled={!heavier(ex.kg)} onClick={() => setKg(heavier(ex.kg))}>+</button>
+      </div>
+    </div>
+  )
+}
+
+function SetRow({ index, ex, logged, suggested, log, startWork }) {
   const [draft, setDraft] = useState(suggested)
   const value = logged ?? draft
   const step = ex.unit === 'sec' ? 5 : 1
@@ -243,11 +293,13 @@ function SetRow({ index, ex, logged, suggested, log }) {
       <button className="log" aria-pressed={logged != null} aria-label={`Done, ${label}`} onClick={() => log(logged != null ? null : value)}>
         {logged != null ? '✓ Done' : 'Done'}
       </button>
+      {startWork && <button className="start" onClick={() => startWork(value, ex.name)}>Start {value} sec{ex.side ? ', each side' : ''}</button>}
     </div>
   )
 }
 
-function RestTimer({ end, onExtend, onClose }) {
+// Counts down a rest, or a timed step when it has a name.
+function Timer({ end, name, onExtend, onClose }) {
   const [now, setNow] = useState(Date.now)
   const alerted = useRef(false)
   const left = Math.max(0, Math.ceil((end - now) / 1000))
@@ -257,18 +309,25 @@ function RestTimer({ end, onExtend, onClose }) {
     return () => clearInterval(id)
   }, [])
   useEffect(() => {
+    if (name && left > 0 && left <= 5) beep(660, 0.12)
     if (left > 0 || alerted.current) return
     alerted.current = true
     navigator.vibrate?.([200, 100, 200])
-    beep()
-  }, [left])
+    if (!name) beep()
+  }, [left, name])
+  // A timed step outlasts most phones' screen timeout, which would silence the countdown.
+  useEffect(() => {
+    if (!name) return
+    const lock = navigator.wakeLock?.request('screen').catch(() => null)
+    return () => { lock?.then((l) => l?.release()) }
+  }, [name])
 
   return (
-    <aside className="timer" aria-label="Rest timer">
-      <b>{left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Go'}</b>
-      <span role="status">{left ? 'Rest' : 'Next set'}</span>
-      <button onClick={onExtend}>+30 sec</button>
-      <button onClick={onClose}>{left ? 'Skip' : 'Close'}</button>
+    <aside className="timer" aria-label={name ? 'Step timer' : 'Rest timer'}>
+      <b>{left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : name ? 'Done' : 'Go'}</b>
+      <span role="status">{name ?? (left ? 'Rest' : 'Next set')}</span>
+      {!name && <button onClick={onExtend}>+30 sec</button>}
+      <button onClick={onClose}>{!left ? 'Close' : name ? 'Stop' : 'Skip'}</button>
     </aside>
   )
 }
@@ -282,61 +341,20 @@ function unlockSound() {
   } catch { /* sound is optional */ }
 }
 
-function beep() {
+function beep(pitch = 880, length = 0.35) {
   if (!ctx) return
   try {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     gain.gain.value = 0.15
-    osc.frequency.value = 880
+    osc.frequency.value = pitch
     osc.connect(gain).connect(ctx.destination)
     osc.start()
-    osc.stop(ctx.currentTime + 0.35)
+    osc.stop(ctx.currentTime + length)
   } catch { /* sound is optional */ }
 }
 
-function Plan({ data, setData }) {
-  const { restDays } = data
-  // Always two rest days: picking a new one replaces the one chosen longest ago.
-  const chooseRest = (day) => {
-    if (!restDays.includes(day)) setData((d) => ({ ...d, restDays: [d.restDays[1], day] }))
-  }
-  return (
-    <>
-      <header className="day">
-        <h1>Your week</h1>
-        <p>Five workouts, two rest days. Tap a day to make it a rest day instead.</p>
-      </header>
-      <div className="restdays" role="group" aria-label="Rest days">
-        {DAYS.map((name, i) => (
-          <button key={name} aria-pressed={restDays.includes(i)} aria-label={name} onClick={() => chooseRest(i)}>
-            {name.slice(0, 3)}<span>{restDays.includes(i) ? 'Rest' : 'Train'}</span>
-          </button>
-        ))}
-      </div>
-      <div className="plandays">
-      {DAYS.map((name, i) => {
-        const w = findWorkout(workoutForDay(i, restDays))
-        return (
-          <section className="planday" key={name}>
-            <h2>{name} <span>{w ? w.name : 'Rest'}</span></h2>
-            {w && (
-              <ul>
-                <li><b>Warm-up</b><span>{w.warmup.length} easy moves, about 5 min</span></li>
-                {w.exercises.map((ex) => (
-                  <li key={ex.id}><b>{ex.name}</b><span>{target(ex)}, {LOADS[ex.load].toLowerCase()}</span></li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )
-      })}
-      </div>
-    </>
-  )
-}
-
-function History({ data, setData }) {
+function History({ data, setData, lib, cloud }) {
   const { sessions } = data
   const [message, setMessage] = useState('')
   const restore = async (e) => {
@@ -364,23 +382,54 @@ function History({ data, setData }) {
         </div>
         <p role="status">{message}</p>
       </header>
+      {cloudReady && <Account cloud={cloud} />}
       {keys.map((key) => {
         const s = sessions[key]
         return (
           <details className="past" key={key}>
             <summary>
-              <b>{findWorkout(s.workoutId)?.name ?? 'Extra work'}</b>
+              <b>{lib.workout(s.workoutId)?.name ?? 'Extra work'}</b>
               <span>{longDate(fromKey(key))}</span>
               <span>{sessionDone(s)} {sessionDone(s) === 1 ? 'set' : 'sets'}</span>
             </summary>
             <ul>
-              {Object.entries(s.sets).filter(([id, sets]) => findExercise(id) && countDone(sets)).map(([id, sets]) => (
-                <li key={id}><b>{findExercise(id).name}</b><span>{sets.map((r) => r ?? '–').join(', ')} {unitOf(findExercise(id))}</span></li>
-              ))}
+              {Object.entries(s.sets).filter(([id, sets]) => lib.exercise(id) && countDone(sets)).map(([id, sets]) => {
+                const ex = lib.exercise(id)
+                return <li key={id}><b>{ex.name}</b><span>{sets.map((r) => r ?? '–').join(', ')} {unitOf(ex)}{ex.load !== 'body' && ` with ${loadText({ ...ex, kg: s.kg?.[id] ?? DEFAULT_KG })}`}</span></li>
+              })}
             </ul>
           </details>
         )
       })}
     </>
+  )
+}
+
+// Signing in with an emailed link, so there is no password to keep.
+function Account({ cloud }) {
+  const [sent, setSent] = useState('')
+  const send = async (e) => {
+    e.preventDefault()
+    const email = new FormData(e.target).get('email')
+    setSent('Sending…')
+    try { await cloud.signIn(email); setSent('Check your email and open the link on this device.') } catch { setSent('That did not work. Check the address, or try again in a few minutes.') }
+  }
+  return (
+    <section className="panel account">
+      <h2>Phone and computer</h2>
+      {cloud.email ? (
+        <>
+          <p>Signed in as {cloud.email}. <span role="status">{cloud.status}</span></p>
+          <div className="backup"><button onClick={cloud.sync}>Sync now</button><button onClick={cloud.signOut}>Sign out</button></div>
+        </>
+      ) : (
+        <form onSubmit={send}>
+          <p>Sign in on both to share one log. Photos are not included.</p>
+          <label className="field">Email<input name="email" type="email" autoComplete="email" required /></label>
+          <button className="log">Email me a link</button>
+          <p role="status">{sent || cloud.status}</p>
+        </form>
+      )}
+    </section>
   )
 }

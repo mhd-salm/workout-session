@@ -1,4 +1,4 @@
-// Timing for every move: how fast it goes, when to breathe, how hard the muscles work.
+// Timing for every move: how fast it goes, when to breathe.
 //
 //   first   whether the rep starts by lifting or lowering
 //   lift, lower   seconds for each half; top is the pause at the finish, rest the pause at the start
@@ -6,44 +6,55 @@
 //   swing   continuous back and forth, seconds for a full cycle
 //   loop    continuous circle, seconds per turn
 //   hold    a still position
-const PRESS = { first: 'lift', lift: 1.1, lower: 2.4, top: 0.4, rest: 0.4, say: ['Press up', 'Lower slowly', 'Hold'] }
-const PUSH = { first: 'lower', lift: 1, lower: 2.2, top: 0.25, rest: 0.5, say: ['Push up', 'Lower slowly', 'Hold'] }
-const ROW = { first: 'lift', lift: 1, lower: 2.1, top: 0.7, rest: 0.4, say: ['Pull', 'Lower slowly', 'Squeeze'] }
-const CURL = { first: 'lift', lift: 1.1, lower: 2.8, top: 0.35, rest: 0.4, say: ['Curl up', 'Lower slowly', 'Squeeze'] }
-const SQUAT = { first: 'lower', lift: 1.2, lower: 2.2, top: 0.3, rest: 0.55, say: ['Stand up', 'Lower slowly', 'Hold'] }
-const BRIDGE = { first: 'lift', lift: 1, lower: 2, top: 1, rest: 0.4, say: ['Push your hips up', 'Lower slowly', 'Squeeze'] }
+const PRESS = { first: 'lift', lift: 0.8, lower: 1.9, top: 0.5, rest: 0.45, say: ['Press up', 'Lower slowly', 'Hold'] }
+const PUSH = { first: 'lower', lift: 0.75, lower: 1.8, top: 0.35, rest: 0.5, say: ['Push up', 'Lower slowly', 'Hold'] }
+const ROW = { first: 'lift', lift: 0.75, lower: 1.7, top: 0.7, rest: 0.45, say: ['Pull', 'Lower slowly', 'Squeeze'] }
+const CURL = { first: 'lift', lift: 0.8, lower: 2.1, top: 0.45, rest: 0.45, say: ['Curl up', 'Lower slowly', 'Squeeze'] }
+const SQUAT = { first: 'lower', lift: 0.9, lower: 1.8, top: 0.4, rest: 0.55, say: ['Stand up', 'Lower slowly', 'Hold'] }
+const BRIDGE = { first: 'lift', lift: 0.75, lower: 1.7, top: 1, rest: 0.45, say: ['Push your hips up', 'Lower slowly', 'Squeeze'] }
 
 export const MOTION = {
   floorPress: PRESS, squeezePress: PRESS, shoulderPress: PRESS, easyFloorPress: PRESS, easyPress: PRESS,
   pushUp: PUSH, closePushUp: PUSH, wallPushUp: { ...PUSH, lower: 1.6 },
-  overheadExtension: { ...PUSH, lower: 2.4, say: ['Straighten your arms', 'Lower slowly', 'Stretch'] },
-  pullover: { ...PUSH, lift: 1.4, lower: 2.6, top: 0.5, say: ['Pull back', 'Reach back slowly', 'Stretch'] },
+  overheadExtension: { ...PUSH, lower: 1.9, say: ['Straighten your arms', 'Lower slowly', 'Stretch'] },
+  pullover: { ...PUSH, lift: 1.1, lower: 2.1, top: 0.5, say: ['Pull back', 'Reach back slowly', 'Stretch'] },
   oneArmRow: ROW, bentRow: ROW, easyRow: ROW,
   reverseFly: { ...ROW, top: 1, say: ['Lift', 'Lower slowly', 'Squeeze'] },
   curl: CURL, hammerCurl: CURL,
   gobletSquat: SQUAT, sumoSquat: SQUAT, easySquat: SQUAT, splitSquat: SQUAT, easySplitSquat: SQUAT,
-  reverseLunge: { ...SQUAT, lift: 1.4, lower: 2.1, say: ['Drive up', 'Step back and lower', 'Hold'] },
-  rdl: { ...SQUAT, lift: 1.3, lower: 2.5, say: ['Hips forward', 'Push your hips back', 'Stretch'] },
+  reverseLunge: { ...SQUAT, lift: 1.15, lower: 1.8, say: ['Drive up', 'Step back and lower', 'Hold'] },
+  rdl: { ...SQUAT, lift: 1, lower: 2, say: ['Hips forward', 'Push your hips back', 'Stretch'] },
   hipHinge: { ...SQUAT, lift: 1.1, lower: 1.7, say: ['Stand tall', 'Push your hips back', 'Stretch'] },
   hipThrust: BRIDGE, gluteBridge: BRIDGE,
-  calfRaise: { ...BRIDGE, lift: 0.9, lower: 2.6, say: ['Rise', 'Lower slowly', 'Hold high'] },
+  calfRaise: { ...BRIDGE, lift: 0.65, lower: 2, say: ['Rise', 'Lower slowly', 'Hold high'] },
   deadBug: { first: 'lower', lift: 1.5, lower: 2.4, top: 0.4, rest: 0.3, say: ['Come back', 'Reach away slowly', 'Hold'] },
   bladeSqueeze: { first: 'lift', lift: 0.9, lower: 1.2, top: 1, rest: 0.25, say: ['Squeeze back', 'Release', 'Hold'] },
   catCow: { first: 'lower', lift: 2.2, lower: 2.2, top: 0.4, rest: 0.4, say: ['Round up', 'Let it dip', 'Hold'] },
   ankleRock: { first: 'lower', lift: 1.1, lower: 1.4, top: 0.5, rest: 0.2, say: ['Ease back', 'Knee over toes', 'Stretch'] },
-  march: { first: 'lift', lift: 0.62, lower: 0.62, top: 0.04, rest: 0.04 },
+  march: { first: 'lift', lift: 0.68, lower: 0.72, top: 0.04, rest: 0.04 },
   legSwing: { swing: 2 },
+  widePushUp: PUSH, pikePushUp: PUSH,
+  plankReach: { first: 'lift', lift: 1.1, lower: 1.3, top: 0.6, rest: 0.4, say: ['Reach forward', 'Return slowly', 'Hold still'] },
+  mountainClimber: { first: 'lift', lift: 0.85, lower: 0.85, top: 0.05, rest: 0.1 },
+  superman: { ...ROW, lift: 0.9, top: 1.2, say: ['Lift', 'Lower slowly', 'Hold'] },
+  proneRow: { ...ROW, lift: 1, lower: 1.6, top: 0.8, say: ['Pull your elbows down', 'Reach forward slowly', 'Squeeze'] },
+  snowAngel: { first: 'lift', lift: 1.8, lower: 1.8, top: 0.4, rest: 0.4, say: ['Sweep to your hips', 'Sweep back overhead', 'Squeeze'] },
+  birdDog: { first: 'lift', lift: 1.2, lower: 1.5, top: 1, rest: 0.4, say: ['Reach out', 'Return slowly', 'Hold still'] },
+  bodySquat: SQUAT, bodySplit: SQUAT, bodyLunge: { ...SQUAT, lift: 1.15, lower: 1.8, say: ['Drive up', 'Step back and lower', 'Hold'] },
+  oneLegHinge: { ...SQUAT, lift: 1.1, lower: 2, say: ['Hips forward', 'Push your hips back', 'Stretch'] },
+  bodyCalf: { ...BRIDGE, lift: 0.65, lower: 2, say: ['Rise', 'Lower slowly', 'Hold high'] },
+  bodyBridge: BRIDGE, wallSit: { hold: true },
   armCircles: { loop: 2.8 }, hipCircles: { loop: 3 },
-  plank: { hold: true }, sidePlank: { hold: true },
+  plank: { hold: true }, sidePlank: { hold: true }, bodyMap: { hold: true },
 }
 
 const clamp = (x) => Math.min(1, Math.max(0, x))
 export const soft = (x) => { const c = clamp(x); return c * c * (3 - 2 * c) }
 // A lift: drives hard off the bottom, then eases into the top.
 const drive = (x) => { const c = clamp(x) ** 0.88; return c * c * c * (c * (c * 6 - 15) + 10) }
-// A controlled lower: gentle start, steady speed, gentle stop.
+// A controlled lower: one even speed, with a clean start and a clean stop.
 const steady = (x) => {
-  const c = clamp(x), r = 0.3
+  const c = clamp(x), r = 0.18
   return (c < r ? (c * c) / (2 * r) : c < 1 - r ? c - r / 2 : 1 - r - (1 - c) ** 2 / (2 * r)) / (1 - r)
 }
 
@@ -69,22 +80,20 @@ function position(m, s) {
 // The state of a rep after `s` seconds.
 //   t       how far between start (0) and finish (1)
 //   speed   how fast t is changing, per second
-//   breath  how full the lungs are; effort  how hard the muscles work (both 0 to 1)
+//   breath  how full the lungs are, from 0 to 1
 export function motionAt(id, s) {
   const m = MOTION[id], length = repLength(id)
   const t = position(m, s)
   const speed = m.loop ? 0 : (position(m, Math.min(length, s + 0.02)) - position(m, Math.max(0, s - 0.02))) / 0.04
   if (m.loop || m.swing || m.hold) {
     const wave = 0.5 - 0.5 * Math.cos((2 * Math.PI * s) / length)
-    return { t, speed, breath: wave, effort: m.hold ? 0.8 + 0.2 * wave : 0.75, phase: 'moving', cue: m.hold ? (s < length / 2 ? 'Breathe in, stay tight' : 'Breathe out, stay tight') : '' }
+    return { t, speed, breath: wave, phase: '', cue: m.hold ? (s < length / 2 ? 'Breathe in, stay tight' : 'Breathe out, stay tight') : '' }
   }
   // Breathe in on the way down and out on the way up.
   const breath = m.first === 'lift' ? 1 - t : t
   const s1 = m.rest / 2, s2 = s1 + (m.first === 'lift' ? m.lift : m.lower), s3 = s2 + m.top
   const phase = s < s1 || s > length - s1 ? 'start' : s >= s2 && s < s3 ? 'finish' : 'moving'
-  const lifting = speed * (m.first === 'lift' ? 1 : -1) > 0
-  const effort = 0.45 + 0.35 * t + 0.2 * soft(Math.abs(speed) * 1.5) * (lifting ? 1 : 0.4)
   const cue = !m.say ? '' : phase === 'start' ? 'Get set' : phase === 'finish' ? m.say[2]
     : (s < s2) === (m.first === 'lift') ? `${m.say[0]}, breathe out` : `${m.say[1]}, breathe in`
-  return { t, speed, breath, effort: Math.min(1, effort), phase, cue }
+  return { t, speed, breath, phase, cue }
 }

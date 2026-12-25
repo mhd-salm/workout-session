@@ -1,0 +1,67 @@
+import { PRESETS, loadText, matching } from './plan'
+import { target } from './PlanScreen'
+import { change, countDone, dateKey, sessionDone } from './store'
+
+export default function Settings({ data, setData, lib }) {
+  const set = change(setData)
+  // A new weight also applies to anything not started yet today.
+  const today = (d, ids) => {
+    const key = dateKey(new Date()), s = d.sessions[key]
+    if (!s?.kg || !ids.some((id) => id in s.kg && !countDone(s.sets[id]))) return {}
+    const kg = Object.fromEntries(Object.entries(s.kg).filter(([id]) => !ids.includes(id) || countDone(s.sets[id])))
+    return { sessions: { ...d.sessions, [key]: { ...s, kg, at: Date.now() } } }
+  }
+  const weighted = lib.exercises.filter((ex) => ex.load !== 'body')
+  const pick = (kg) => set((d) => ({ dumbbell: kg, kg: {}, ...today(d, weighted.map((ex) => ex.id)) }))
+  const pickOne = (id, kg) => set((d) => ({ kg: { ...d.kg, [id]: kg }, ...today(d, [id]) }))
+  // Today switches too, unless some of it is already logged.
+  const equip = (equipment) => set((d) => {
+    const key = dateKey(new Date()), s = d.sessions[key]
+    return { equipment, ...(s && !sessionDone(s) && { sessions: { ...d.sessions, [key]: { ...s, workoutId: matching(s.workoutId, equipment), at: Date.now() } } }) }
+  })
+  const bare = data.equipment === 'none'
+
+  return (
+    <>
+      <header className="day">
+        <h1>Settings</h1>
+        <p>Tell the app what you have, and your plan changes to suit it.</p>
+      </header>
+      <div className="panels">
+        <section className="panel">
+          <h2>Your equipment</h2>
+          <div className="gear" role="group" aria-label="Your equipment">
+            {[['dumbbells', 'Dumbbells'], ['none', 'No equipment']].map(([id, name]) => <button key={id} aria-pressed={data.equipment === id} onClick={() => equip(id)}>{name}</button>)}
+          </div>
+          <p>{bare ? 'Five days that work your whole body using only the floor and a wall. A mat or towel makes it more comfortable.' : 'Five days with two dumbbells, plus a few moves with no weight. Some moves also use a sturdy chair.'}</p>
+          <p>Changes you make in Plan are kept for each choice.</p>
+        </section>
+
+        {!bare && <section className="panel">
+          <h2>Dumbbell weight</h2>
+          <p>The weight of one dumbbell, in kilograms.</p>
+          <div className="presets" role="group" aria-label="Weight of one dumbbell">
+            {PRESETS.map((kg) => <button key={kg} aria-pressed={data.dumbbell === kg} aria-label={`${kg} kilograms`} onClick={() => pick(kg)}>{kg}</button>)}
+          </div>
+          <p>Heavier dumbbells start you on fewer sets and reps. When a weight goes well, the app offers an extra set, and you decide.</p>
+          <p><b>Too heavy?</b> If you can't do the lowest number of reps with good form, pick a lighter weight.</p>
+        </section>}
+
+        {!bare && <section className="panel">
+          <h2>Each exercise</h2>
+          <p>Use a different weight for one exercise. Picking a dumbbell weight sets them all again.</p>
+          <ul className="own">
+            {weighted.map((ex) => (
+              <li key={ex.id}>
+                <div><b>{ex.name}</b><span>{target(ex)}</span></div>
+                <select aria-label={`Weight for ${ex.name}`} value={ex.kg} onChange={(e) => pickOne(ex.id, +e.target.value)}>
+                  {[...new Set([...PRESETS, ex.kg])].sort((a, b) => a - b).map((kg) => <option key={kg} value={kg}>{loadText({ ...ex, kg })}</option>)}
+                </select>
+              </li>
+            ))}
+          </ul>
+        </section>}
+      </div>
+    </>
+  )
+}

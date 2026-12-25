@@ -102,7 +102,7 @@ const near = neighbours(P.length, bodyTris)
 const flatP = blur(P, near, 26)
 P = P.map((p, i) => {
   const w = W[i], keep = (w.head ?? 0) + (w.neck ?? 0) + Object.entries(w).reduce((s, [k, v]) => s + (/^(f\d|hand|foot|toe)/.test(k) ? v : 0), 0)
-  return addTo(p, sub(p, flatP[i]), 0.75 * (1 - smooth(0, 0.6, keep)))
+  return addTo(p, sub(p, flatP[i]), 1.1 * (1 - smooth(0, 0.6, keep)))
 })
 let N = normals(P, bodyTris)
 const cavityOf = () => blur(P.map((p, i) => {
@@ -127,7 +127,7 @@ function muscles(i) {
   const p = P[i], n = N[i], w = W[i], found = {}
   let height = 0
   // `shape` carves grooves inside a muscle; `bulge` is how far it stands out, in centimetres.
-  const put = (name, v, bulge = 0.5, shape = 1) => { if (v > 0.02) { v = Math.min(1, v); found[name] = Math.max(found[name] ?? 0, v); height += bulge * v * shape } }
+  const put = (name, v, bulge = 0.5, shape = 1) => { if (v > 0.02) { v = Math.min(1, v); found[name] = Math.max(found[name] ?? 0, v); height += 1.4 * bulge * v * shape } }
   const tw = smooth(0.35, 0.8, torsoW(w))
   if (tw > 0) {
     const y = (p[1] - HIPY) / UP, half = Math.min(19, widths[Math.round(y / 2) + 20] ?? 17)
@@ -145,8 +145,8 @@ function muscles(i) {
   {
     const u = unit(sub(at['elbow' + S], at['shoulder' + S])), crease = perp(sub(at['wrist' + S], at['elbow' + S]), u)
     const [y, , , r] = around(p, at['shoulder' + S], at['elbow' + S], crease, 29)
-    const by = (d) => dot(n, d), cap = smooth(-5.5, -2, y) * smooth(0.45, 0.85, arm + (w['sho' + S] ?? 0)) * (r < 13 ? 1 : 0) * smooth(0.12, 0.45, by(perp(lateral, u)) + 0.5 * Math.abs(n[0]) - 0.05 * Math.max(0, 1 - arm) * 6)
-    const v = 1 - smooth(7, 13.5, y + 6 * Math.abs(n[0]) ** 1.5)
+    const by = (d) => dot(n, d), cap = smooth(-5.5, -2, y) * smooth(0.25, 0.6, arm + (w['sho' + S] ?? 0)) * (r < 13 ? 1 : 0) * smooth(0.12, 0.45, by(perp(lateral, u)) + 0.5 * Math.abs(n[0]) - 0.05 * Math.max(0, 1 - arm) * 6)
+    const v = 1 - smooth(9, 16, y + 6 * Math.abs(n[0]) ** 1.5)
     put('shoulders', cap * v * smooth(-0.55, -0.25, n[0]), 0.7)
     put('rearShoulders', cap * v * smooth(0.25, 0.55, -n[0]))
     if (arm > 0.2) {
@@ -257,7 +257,7 @@ keep.forEach((v, i) => {
   top.forEach(([b, x], k) => { const id = bones.indexOf(b); if (id < 0) throw Error(b); skinIndex[i * 4 + k] = id; const q = Math.min(left, Math.round((x / total) * 255)); skinWeight[i * 4 + k] = q; left -= q })
   skinWeight[i * 4] += left
   v.m.forEach(([name, a], k) => { muscle[i * 4 + k * 2] = NAMES.indexOf(name); muscle[i * 4 + k * 2 + 1] = Math.round(a * 255) })
-  look[i * 2] = v.part; look[i * 2 + 1] = Math.round(Math.min(255, Math.max(0, 128 + v.cavity * 500)))
+  look[i * 2] = v.part; look[i * 2 + 1] = Math.round(Math.min(255, Math.max(0, 128 + v.cavity * 620)))
 })
 const index = new Uint16Array(tris.flat().map((v) => used.get(v)))
 const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.map((x) => +x.toFixed(2))]))

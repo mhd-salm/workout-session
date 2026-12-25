@@ -1,10 +1,23 @@
 import { useEffect, useState } from 'react'
-import { DEFAULT_REST } from './plan.js'
+import { DEFAULT_KG, DEFAULT_REST, EQUIPMENT, EXERCISE_IDS, PRESETS } from './plan.js'
 
 const KEY = 'gym.v1'
-const EMPTY = { restDays: DEFAULT_REST, sessions: {} }
+// What the person can change about the programme. These travel together, newest wins.
+const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00' }
+const EMPTY = { ...SETTINGS, settingsAt: 0, sessions: {}, body: {} }
 
-// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, sets: { exerciseId: [reps | null, ...] } } }
+// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, feel: { exerciseId: 'easy' | 'right' | 'hard' } } }
+// body:     { 'YYYY-MM-DD': { at, weight, waist, chest, arm, thigh } }
+// week:     seven workout ids or 'rest', Monday first; null follows restDays
+// equipment: 'dumbbells' or 'none', which decides the ready-made workouts
+// dumbbell: kilograms of one dumbbell; `kg` holds exercises that use a different one
+// moreSets: { exerciseId: { kg, sets } }, sets added back since moving to that weight
+// custom:   { id: { name, figure, load, unit, side, sets, reps, rest, harder, madeFor, gone } }, madeFor being the weight its sets and reps suit
+// workouts: { id: { name, items: [exerciseId], warm, gone } }, changes to built-in ones or new ones
+// `at` and `settingsAt` say when something was last changed, so two devices can be combined.
+
+// Changes to settings go through here, so they are stamped.
+export const change = (setData) => (fn) => setData((d) => ({ ...d, ...fn(d), settingsAt: Date.now() }))
 
 function load() {
   try {
@@ -55,7 +68,9 @@ export function lastTime(sessions, exerciseId, beforeKey) {
     .filter((k) => k < beforeKey && countDone(sessions[k].sets[exerciseId]) > 0)
     .sort()
     .pop()
-  return key ? { key, sets: sessions[key].sets[exerciseId] } : null
+  if (!key) return null
+  const { sets, kg, feel } = sessions[key]
+  return { key, sets: sets[exerciseId], kg: kg?.[exerciseId] ?? DEFAULT_KG, feel: feel?.[exerciseId] }
 }
 
 // Downloads everything the app has saved as one JSON file.
@@ -70,31 +85,51 @@ export function exportData(data) {
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 
-// Parses a backup file, throwing if it is not one of ours.
-export function readBackup(text) {
-  const b = JSON.parse(text)
-  const restOk = Array.isArray(b?.restDays) && new Set(b.restDays).size === 2 && b.restDays.length === 2 &&
-    b.restDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
-  const sessionsOk = isObject(b?.sessions) && Object.entries(b.sessions).every(([key, s]) =>
-    /^\d{4}-\d{2}-\d{2}$/.test(key) && typeof s?.workoutId === 'string' && isObject(s.sets) &&
-    Object.values(s.sets).every((sets) => Array.isArray(sets) && sets.every((r) => r === null || Number.isFinite(r))))
-  if (!restOk || !sessionsOk) throw new Error('Not a gym backup')
-  return { restDays: b.restDays, sessions: b.sessions }
-}
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const numbers = (o) => isObject(o) && Object.values(o).every(Number.isFinite)
+const each = (o, ok) => isObject(o) && Object.values(o).every(ok)
 
-// Adds a backup to this device's log without removing anything. If both have the
-// same exercise on the same day, the one with more sets done wins.
-export function mergeBackup(current, backup) {
-  const sessions = { ...current.sessions }
-  for (const [key, theirs] of Object.entries(backup.sessions)) {
-    const ours = sessions[key]
-    if (!ours || sessionDone(ours) === 0) { sessions[key] = theirs; continue }
-    const sets = { ...ours.sets }
-    for (const [id, reps] of Object.entries(theirs.sets)) {
-      if (countDone(reps) > countDone(sets[id])) sets[id] = reps
-    }
-    sessions[key] = { ...ours, warmedUp: ours.warmedUp || theirs.warmedUp, sets }
+// Checks saved data from a file or another device, throwing if it is not ours.
+export function checkData(b) {
+  const need = (ok) => { if (!ok) throw new Error('Not a gym backup') }
+  need(isObject(b) && isObject(b.sessions))
+  need(Array.isArray(b.restDays) && b.restDays.length === 2 && new Set(b.restDays).size === 2 && b.restDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))
+  need(Object.entries(b.sessions).every(([key, s]) => DAY.test(key) && typeof s?.workoutId === 'string' && numbers(s.kg ?? {}) &&
+    each(s.feel ?? {}, (f) => typeof f === 'string') && each(s.sets, (sets) => Array.isArray(sets) && sets.every((r) => r === null || Number.isFinite(r)))))
+  // Older backups have none of these.
+  const d = { ...EMPTY, ...b }
+  need(d.week === null || (Array.isArray(d.week) && d.week.length === 7 && d.week.every((x) => typeof x === 'string')))
+  const weight = (x) => Number.isFinite(x) && x > 0 && x <= 200
+  need(Object.hasOwn(EQUIPMENT, d.equipment) && PRESETS.includes(d.dumbbell) && each(d.kg, weight) && each(d.moreSets, (m) => isObject(m) && weight(m.kg) && Number.isInteger(m.sets) && m.sets > 0))
+  need( Number.isFinite(d.settingsAt) && /^\d{2}:\d{2}$/.test(d.remindAt))
+  need(Object.keys(d.body).every((k) => DAY.test(k)) && each(d.body, numbers))
+  need(each(d.custom, (x) => isObject(x) && typeof x.name === 'string' && ['pair', 'single', 'body'].includes(x.load) && (x.figure == null || EXERCISE_IDS.includes(x.figure)) &&
+    Number.isInteger(x.sets) && x.sets > 0 && x.sets <= 10 && Array.isArray(x.reps) && x.reps.length === 2 && x.reps.every(Number.isFinite) && Number.isFinite(x.rest) && (x.madeFor == null || weight(x.madeFor))))
+  need(each(d.workouts, (w) => isObject(w) && typeof w.name === 'string' && Array.isArray(w.items) && w.items.every((x) => typeof x === 'string') && (w.warm == null || ['push', 'legs'].includes(w.warm))))
+  return Object.fromEntries(Object.keys(EMPTY).map((k) => [k, d[k]]))
+}
+export const readBackup = (text) => checkData(JSON.parse(text))
+
+// Key order does not matter: the database returns keys in its own.
+export const stable = (x) => JSON.stringify(x, (_, v) => (isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v))
+const same = (a, b) => stable(a) === stable(b)
+
+// Combines two logs without losing anything. For the same exercise on the same day the later
+// change wins; logs from before changes were stamped fall back on the one with more sets done.
+export function mergeBackup(ours, theirs) {
+  const sessions = { ...ours.sessions }
+  for (const [key, b] of Object.entries(theirs.sessions)) {
+    const a = sessions[key]
+    if (!a || same(a, b)) { sessions[key] = a ?? b; continue }
+    const [first, last] = (b.at ?? 0) > (a.at ?? 0) ? [a, b] : [b, a]
+    const sets = { ...first.sets, ...last.sets }
+    if (!first.at) for (const id in first.sets) if (countDone(first.sets[id]) > countDone(sets[id])) sets[id] = first.sets[id]
+    const main = sessionDone(last) === 0 && !last.at ? first : last
+    sessions[key] = { ...first, ...main, warmedUp: !!(a.warmedUp || b.warmedUp), sets, kg: { ...first.kg, ...last.kg }, feel: { ...first.feel, ...last.feel } }
   }
-  const isFresh = Object.values(current.sessions).every((s) => sessionDone(s) === 0)
-  return { restDays: isFresh ? backup.restDays : current.restDays, sessions }
+  const body = { ...ours.body }
+  for (const [key, b] of Object.entries(theirs.body)) if (!body[key] || b.at > body[key].at) body[key] = b
+  const fresh = !ours.settingsAt && Object.values(ours.sessions).every((s) => sessionDone(s) === 0)
+  const from = theirs.settingsAt > ours.settingsAt || fresh ? theirs : ours
+  return { ...ours, ...Object.fromEntries(Object.keys(SETTINGS).map((k) => [k, from[k]])), settingsAt: from.settingsAt, sessions, body }
 }

@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { createFigure } from './figure'
-import { finishTime, hasReps, motionAt, repLength } from './motion'
-import { HELPERS, MISTAKES, POSES } from './poses'
+import { MOTION, finishTime, hasReps, motionAt, repLength } from './motion'
+import { MISTAKES, POSES } from './poses'
+import { NAMES, heatColour, musclesOf, tensionAt } from './tension'
 
-const MUSCLES = {
-  chest: 'chest', triceps: 'triceps', shoulders: 'shoulders', rearShoulders: 'rear shoulders', back: 'back', traps: 'upper back', lowerBack: 'lower back',
-  biceps: 'biceps', forearms: 'forearms', quads: 'front thighs', hamstrings: 'back thighs', glutes: 'glutes', innerThighs: 'inner thighs',
-  calves: 'calves', abs: 'abs', obliques: 'side abs',
-}
-const list = (names) => names.map((m) => MUSCLES[m]).join(', ')
 const between = (x, low, high) => Math.min(high, Math.max(low, x))
 const PITCH = 11
 
@@ -21,6 +16,8 @@ export default function Demo({ id, name, avoid }) {
   const [wrong, setWrong] = useState(false)
   const [phase, setPhase] = useState('start')
   const [cue, setCue] = useState('')
+  const bars = useRef({})
+  const strain = MISTAKES[id]?.mark.some((m) => m === 'lowerBack' || m === 'back' || m === 'hips') ? 1 : 0
   const [full, setFull] = useState(false)
   const [failed, setFailed] = useState(false)
   // Everything that changes every frame lives here, outside React.
@@ -77,13 +74,16 @@ export default function Demo({ id, name, avoid }) {
       const m = motionAt(id, l.seconds)
       setPhase(m.phase)
       setCue(m.cue)
+      // The figure and the bars below it show the same live tension.
+      const tension = tensionAt(id, m, MOTION[id].first === 'lift', l.wrong * strain)
+      for (const [muscle, el] of Object.entries(bars.current)) if (el) { const v = tension[muscle] ?? 0; el.style.scale = `${v} 1`; el.style.background = heatColour(v) }
       // A slow drift of the camera shows depth, until the person takes over.
-      const wander = l.touched ? 0 : 7 * Math.sin(l.clock * 0.45)
+      const wander = l.touched ? 0 : 3 * Math.sin(l.clock * 0.45)
       figure.draw(m.t, { ...l.view, yaw: l.view.yaw + wander }, {
         mirrored: !!pose.alternate && l.rep % 2 === 1,
-        wrong: l.wrong, breath: m.breath, effort: m.effort,
-        sway: [0.35 * Math.sin(l.clock * 1.1), 0.3 * Math.sin(l.clock * 0.8 + 1)],
-        swing: -m.speed * 2.5 * drift * l.rate,
+        wrong: l.wrong, breath: m.breath, tension,
+        sway: [0.12 * Math.sin(l.clock * 1.1), 0.1 * Math.sin(l.clock * 0.8 + 1)],
+        swing: -m.speed * 1.2 * drift * l.rate,
         pulse: 0.5 + 0.5 * Math.sin(l.clock * 5),
       })
     }
@@ -91,13 +91,13 @@ export default function Demo({ id, name, avoid }) {
     const resize = new ResizeObserver(() => { l.dirty = true })
     resize.observe(canvas.current)
     return () => { cancelAnimationFrame(frame); resize.disconnect(); watch.disconnect(); closed = true; figure?.dispose() }
-  }, [id, pose, still])
+  }, [id, pose, still, strain])
 
   const move = (yaw, pitch = 0) => {
     const l = live.current
     if (!l.touched) {
       l.touched = true
-      l.view.yaw = l.aim.yaw = l.view.yaw + 7 * Math.sin(l.clock * 0.45)
+      l.view.yaw = l.aim.yaw = l.view.yaw + 3 * Math.sin(l.clock * 0.45)
     }
     l.aim.yaw += yaw
     l.aim.pitch = between(l.aim.pitch + pitch, 1, 85)
@@ -184,8 +184,13 @@ export default function Demo({ id, name, avoid }) {
         ))}
       </div>
       <figcaption>
-        <span><i className="main" /> Main: {list(pose.muscles)}</span>
-        <span><i className="helper" /> Also working: {list(HELPERS[id])}</span>
+        <b>Muscle tension right now</b>
+        <ul className="tension">
+          {[...new Set([...musclesOf(id), ...(wrong && strain ? ['lowerBack'] : [])])].map((m) => (
+            <li key={m}><span>{NAMES[m]}</span><i><i ref={(el) => { bars.current[m] = el }} /></i></li>
+          ))}
+        </ul>
+        <small>Yellow is light, red is hardest. Estimated from how the move loads your body.</small>
       </figcaption>
     </figure>
   )

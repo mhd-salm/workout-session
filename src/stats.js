@@ -1,0 +1,68 @@
+// Works out progress from the saved log.
+import { countDone, dateKey, fromKey, sessionDone, weekOf } from './store.js'
+import { DEFAULT_KG, heavier, lighter } from './plan.js'
+import { musclesOf, peakOf } from './tension.js'
+
+const days = (data) => Object.keys(data.sessions).filter((k) => sessionDone(data.sessions[k]) > 0).sort()
+const kgFor = (s, ex) => (ex.load === 'body' ? 0 : s.kg?.[ex.id] ?? DEFAULT_KG)
+
+// Kilos lifted in one exercise on one day: both dumbbells, and both sides, count.
+const lifted = (s, ex) => ex.unit === 'sec' ? 0 : s.sets[ex.id].reduce((n, r) => n + (r ?? 0), 0) * kgFor(s, ex) * (ex.load === 'pair' ? 2 : 1) * (ex.side ? 2 : 1)
+
+export function volume(data, lib, key) {
+  const s = data.sessions[key]
+  return Object.keys(s.sets).reduce((n, id) => { const ex = lib.exercise(id); return ex && countDone(s.sets[id]) ? n + lifted(s, ex) : n }, 0)
+}
+
+// Every day an exercise was done, oldest first.
+export function historyOf(data, ex) {
+  return days(data).filter((k) => countDone(data.sessions[k].sets[ex.id])).map((key) => {
+    const s = data.sessions[key], sets = s.sets[ex.id].filter((r) => r != null)
+    return { key, kg: kgFor(s, ex), best: Math.max(...sets), total: sets.reduce((a, b) => a + b, 0), lifted: lifted(s, ex) }
+  })
+}
+
+export function records(data, ex) {
+  const all = historyOf(data, ex)
+  if (!all.length) return null
+  const heaviest = Math.max(...all.map((d) => d.kg)), top = all.filter((d) => d.kg === heaviest)
+  const best = top.reduce((a, b) => (b.best > a.best ? b : a))
+  return { heaviest, best, most: all.reduce((a, b) => ((ex.load === 'body' ? b.total > a.total : b.lifted > a.lifted) ? b : a)) }
+}
+
+// Weeks in a row with at least one workout. This week only counts once it has one.
+export function streak(data, today = new Date()) {
+  const trained = new Set(days(data).map((k) => dateKey(weekOf(fromKey(k))[0])))
+  const monday = weekOf(today)[0]
+  if (!trained.has(dateKey(monday))) monday.setDate(monday.getDate() - 7)
+  let weeks = 0
+  while (trained.has(dateKey(monday))) { weeks++; monday.setDate(monday.getDate() - 7) }
+  return weeks
+}
+
+// Sets each muscle has had in the last seven days. A muscle that only helps counts for part of a set.
+export function weekMuscles(data, lib, today = new Date()) {
+  const from = dateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6)), out = {}
+  for (const key of days(data)) if (key >= from && key <= dateKey(today)) for (const [id, sets] of Object.entries(data.sessions[key].sets)) {
+    const figure = lib.exercise(id)?.figure
+    for (const m of musclesOf(figure)) { const share = peakOf(figure, m); if (share >= 0.4) out[m] = (out[m] ?? 0) + countDone(sets) * share }
+  }
+  return out
+}
+
+// What to do next time, or null when nothing should change. Sets build back up before the weight rises.
+export function advice(ex, last) {
+  if (!last || last.sets.length < ex.sets || last.sets.some((r) => r == null)) return null
+  const weighted = ex.load !== 'body', up = heavier(last.kg), down = lighter(last.kg)
+  // Reps at another weight say nothing about this one.
+  if (weighted && last.kg !== ex.kg) return null
+  if (weighted && ex.sets < ex.fullSets && last.feel !== 'hard' && last.sets.every((r) => r >= ex.reps[0])) return { sets: ex.sets + 1, text: `${ex.kg} kg is going well. Ready for one more set?` }
+  if (last.sets.every((r) => r >= ex.reps[1])) {
+    if (last.feel === 'hard') return { text: 'You reached the top of the range, but it felt hard. Do the same once more before adding weight.' }
+    return weighted && up ? { kg: up, text: `You reached ${ex.reps[1]} on every set. Go up to ${up} kg.` } : { text: 'Time to make it harder.', harder: true }
+  }
+  if (weighted && down && last.feel !== 'easy' && last.sets.every((r) => r < ex.reps[0])) return { kg: down, text: `Every set was under ${ex.reps[0]}. Drop to ${down} kg and build back up.` }
+  if (last.feel === 'easy') return { text: 'It felt easy last time. Aim for 2 or 3 more on each set.' }
+  return null
+}
+export { days as trainedDays }

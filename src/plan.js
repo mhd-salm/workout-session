@@ -5,6 +5,7 @@
 // unit:   'reps' (default) or 'sec' for timed holds
 // side:   true when the count is for each arm or leg
 // rest:   seconds between sets
+// Sets and reps are written for 10 kg dumbbells. `atWeight` adjusts them for others.
 //
 // Keep each `id` stable: saved history is stored under it.
 // Technique tips are in forms.js and the 3D positions are in poses.js.
@@ -34,6 +35,21 @@ const EXERCISES = {
   splitSquat: { name: 'Bulgarian split squat', load: 'pair', side: true, sets: 3, reps: [8, 15], rest: 90, harder: 'Pause for 2 seconds at the bottom.' },
   hipThrust: { name: 'One-leg glute bridge', load: 'single', side: true, sets: 3, reps: [10, 20], rest: 60, harder: 'Hold the top for 3 seconds.' },
   sumoSquat: { name: 'Sumo squat', load: 'single', sets: 3, reps: [15, 25], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
+  widePushUp: { name: 'Wide push-up', load: 'body', sets: 3, reps: [6, 18], rest: 60, harder: 'Pause for 2 seconds just above the floor.' },
+  pikePushUp: { name: 'Pike push-up', load: 'body', sets: 4, reps: [5, 12], rest: 90, harder: 'Take 4 seconds to lower each rep.' },
+  plankReach: { name: 'Plank reach', load: 'body', side: true, sets: 3, reps: [6, 12], rest: 45, harder: 'Bring your feet closer together.' },
+  mountainClimber: { name: 'Mountain climber', load: 'body', unit: 'sec', sets: 3, reps: [20, 45], rest: 45, harder: 'Go faster, keeping your hips still.' },
+  superman: { name: 'Superman', load: 'body', sets: 3, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
+  proneRow: { name: 'Floor pull-down', load: 'body', sets: 4, reps: [10, 20], rest: 45, harder: 'Hold the squeeze for 3 seconds.' },
+  snowAngel: { name: 'Reverse snow angel', load: 'body', sets: 3, reps: [8, 15], rest: 45, harder: 'Take 4 seconds each way.' },
+  birdDog: { name: 'Bird dog', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 45, harder: 'Lift the toes of the kneeling leg off the floor.' },
+  bodySquat: { name: 'Bodyweight squat', load: 'body', sets: 4, reps: [15, 30], rest: 60, harder: 'Take 4 seconds down and pause for 2 at the bottom.' },
+  bodyLunge: { name: 'Reverse lunge, no weight', load: 'body', side: true, sets: 3, reps: [10, 20], rest: 60, harder: 'Pause for 2 seconds at the bottom.' },
+  oneLegHinge: { name: 'One-leg hinge', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
+  bodyCalf: { name: 'One-leg calf raise', load: 'body', side: true, sets: 3, reps: [10, 25], rest: 45, harder: 'Hold the top for 3 seconds.' },
+  wallSit: { name: 'Wall sit', load: 'body', unit: 'sec', sets: 3, reps: [30, 60], rest: 60, harder: 'Lift one heel, and switch halfway.' },
+  bodySplit: { name: 'Split squat, no weight', load: 'body', side: true, sets: 4, reps: [8, 20], rest: 60, harder: 'Pause for 2 seconds at the bottom.' },
+  bodyBridge: { name: 'One-leg bridge, no weight', load: 'body', side: true, sets: 3, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
   deadBug: { name: 'Dead bug', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 45, harder: 'Hold each rep at the bottom for 3 seconds.' },
   sidePlank: { name: 'Side plank', load: 'body', unit: 'sec', side: true, sets: 2, reps: [20, 45], rest: 45, harder: 'Raise your top leg.' },
 }
@@ -57,6 +73,7 @@ const MOVES = {
   easyPress: ['Easy set: shoulder press', 'Hold one dumbbell by its ends with both hands. Press from your upper chest to overhead.'],
   easySplitSquat: ['Easy set: split squats', 'No weight, both feet stay on the floor. Drop straight down, then stand.'],
 }
+const WITH_DUMBBELL = ['easyFloorPress', 'easyRow', 'easyPress']
 const WARMUPS = {
   push: [['march', '60 sec'], ['armCircles', '10 forward, 10 back'], ['bladeSqueeze', '15'], ['wallPushUp', '12'], ['easyFloorPress', '10 slow']],
   pull: [['march', '60 sec'], ['catCow', '10'], ['armCircles', '10 forward, 10 back'], ['hipHinge', '10'], ['easyRow', '10 slow']],
@@ -64,6 +81,10 @@ const WARMUPS = {
   upper: [['march', '60 sec'], ['armCircles', '10 forward, 10 back'], ['catCow', '10'], ['wallPushUp', '12'], ['easyPress', '10 slow']],
   lower: [['march', '60 sec'], ['hipCircles', '10 each way'], ['legSwing', '10 each leg'], ['gluteBridge', '12'], ['easySplitSquat', '8 each side']],
 }
+// The same, without the easy sets that use a dumbbell.
+for (const [id, last] of [['push', ['catCow', '10']], ['pull', ['bladeSqueeze', '15']], ['upper', ['bladeSqueeze', '15']]]) WARMUPS['free-' + id] = [...WARMUPS[id].slice(0, 4), last]
+WARMUPS['free-legs'] = WARMUPS.legs
+WARMUPS['free-lower'] = WARMUPS.lower
 
 const workout = (id, name, focus, ids) => ({
   id, name, focus, warmup: WARMUPS[id].map(([move, amount]) => ({ id: move, name: MOVES[move][0], tip: MOVES[move][1], amount })), exercises: ids.map((x) => ({ id: x, ...EXERCISES[x] })),
@@ -78,17 +99,75 @@ export const WORKOUTS = [
   workout('lower', 'Lower body and core', 'One leg at a time, glutes, abs', ['splitSquat', 'hipThrust', 'sumoSquat', 'deadBug', 'sidePlank']),
 ]
 
-export const findWorkout = (id) => WORKOUTS.find((w) => w.id === id)
-export const findExercise = (id) => EXERCISES[id]
-
-export const LOADS = { pair: '2 × 10 kg', single: '1 × 10 kg', body: 'No weight' }
+// The same five days with nothing but a floor and a wall. Kept in the same order as above.
+const NO_EQUIPMENT = [
+  workout('free-push', 'Push', 'Chest, shoulders, triceps', ['pushUp', 'pikePushUp', 'widePushUp', 'closePushUp', 'plankReach']),
+  workout('free-pull', 'Pull', 'Back, rear shoulders, lower back', ['proneRow', 'superman', 'reverseFly', 'snowAngel', 'birdDog']),
+  workout('free-legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['bodySquat', 'bodyLunge', 'oneLegHinge', 'bodyCalf', 'plank']),
+  workout('free-upper', 'Upper body', 'A bit of everything above the waist', ['pikePushUp', 'proneRow', 'pushUp', 'superman', 'mountainClimber']),
+  workout('free-lower', 'Lower body and core', 'One leg at a time, glutes, abs', ['bodySplit', 'bodyBridge', 'wallSit', 'deadBug', 'sidePlank']),
+]
+export const EQUIPMENT = { dumbbells: WORKOUTS, none: NO_EQUIPMENT }
+const BUILT_IN = [...WORKOUTS, ...NO_EQUIPMENT]
+// The matching workout for the equipment in use. Own workouts and rest days stay as they are.
+export const matching = (id, equipment) => EQUIPMENT[equipment][BUILT_IN.findIndex((w) => w.id === id) % 5]?.id ?? id
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 export const DEFAULT_REST = [2, 6] // Wednesday and Sunday
+export const DEFAULT_KG = 10
+export const PRESETS = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30] // kilograms, one dumbbell
+export const heavier = (kg) => PRESETS.find((p) => p > kg)
+export const lighter = (kg) => PRESETS.findLast((p) => p < kg)
 
-// Which workout falls on a weekday (0 = Monday), or null on a rest day.
-export function workoutForDay(day, restDays) {
-  if (restDays.includes(day)) return null
-  const training = DAYS.map((_, i) => i).filter((i) => !restDays.includes(i))
-  return WORKOUTS[training.indexOf(day)].id
+// Sets and reps for a different weight from the one they were written for. Reps fall as the weight
+// rises, and a big jump also starts with fewer sets. A rule of thumb, not a strength test.
+export function atWeight(ex, kg, from) {
+  if (ex.load === 'body' || kg === from) return { sets: ex.sets, reps: ex.reps }
+  const [low, high] = ex.reps, heavy = kg > from, timed = ex.unit === 'sec'
+  const scale = (n) => { const x = n * (from / kg) ** 0.8; return timed ? Math.round(x / 5) * 5 : Math.round(x) }
+  const floor = Math.min(low, timed ? 10 : 5), gap = timed ? 10 : 3
+  const first = Math.max(floor, Math.min(scale(low), Math.max(low, timed ? 60 : 20)))
+  const last = Math.max(first + gap, Math.min(scale(high), Math.max(high, timed ? 90 : 30)))
+  const fewer = kg >= from * 2.5 ? 2 : kg >= from * 1.5 ? 1 : 0
+  return { sets: Math.max(Math.min(ex.sets, 2), ex.sets - fewer), reps: [first, heavy ? Math.max(first, Math.min(last, high)) : last] }
+}
+
+export const EXERCISE_IDS = Object.keys(EXERCISES)
+export const loadText = ({ load, kg }) => (load === 'pair' ? `2 × ${kg} kg` : load === 'single' ? `1 × ${kg} kg` : 'No weight')
+const WARM = { push: 'Upper body', legs: 'Legs' }
+export const WARM_CHOICES = Object.entries(WARM)
+
+// The programme with the person's own changes on top: weights, exercises, workouts and week.
+export function library(data) {
+  const ready = EQUIPMENT[data.equipment], bare = data.equipment === 'none'
+  const exercise = (id, onDay) => {
+    const own = data.custom[id], base = own ?? EXERCISES[id]
+    // `figure` is the 3D move shown; an own exercise may have none.
+    if (!base) return undefined
+    const kg = onDay ?? data.kg[id] ?? data.dumbbell, fit = atWeight(base, kg, base.madeFor ?? DEFAULT_KG), more = data.moreSets[id]
+    // `fullSets` is what the exercise builds back up to, one set at a time.
+    const sets = more?.kg === kg ? Math.max(fit.sets, Math.min(more.sets, base.sets)) : fit.sets
+    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, kg, sets, fullSets: base.sets }
+  }
+  const build = (id) => {
+    const base = BUILT_IN.find((w) => w.id === id), mine = data.workouts[id]
+    if (!base && !mine) return undefined
+    const ids = mine?.items ?? base.exercises.map((ex) => ex.id)
+    return {
+      id, own: !base, changed: !!mine, name: mine?.name ?? base.name, focus: base ? base.focus : 'Your own workout',
+      warmup: (base ?? ready.find((w) => w.id === matching(mine.warm ?? 'push', data.equipment))).warmup.map((m) => (!bare && data.dumbbell >= 15 && WITH_DUMBBELL.includes(m.id) ? { ...m, tip: `${m.tip} Your dumbbell is heavy for a warm-up, so use a water bottle or empty hands.` } : m)),
+      exercises: ids.map((x) => exercise(x)).filter((ex) => ex && !ex.gone),
+    }
+  }
+  const workouts = [...ready.map((w) => w.id), ...Object.keys(data.workouts).filter((id) => !BUILT_IN.some((w) => w.id === id) && !data.workouts[id].gone)].map(build)
+  const training = DAYS.map((_, i) => i).filter((i) => !data.restDays.includes(i))
+  const week = DAYS.map((_, i) => matching(data.week?.[i] ?? WORKOUTS[training.indexOf(i)]?.id ?? 'rest', data.equipment))
+  const exercises = [...EXERCISE_IDS, ...Object.keys(data.custom).filter((id) => !data.custom[id].gone)].map((x) => exercise(x))
+  return {
+    exercise, workout: build, workouts, exercises,
+    // What there is equipment for.
+    possible: exercises.filter((ex) => !bare || ex.load === 'body'),
+    // A removed workout leaves a rest day behind.
+    week: week.map((id) => (workouts.some((w) => w.id === id) ? id : 'rest')),
+  }
 }
