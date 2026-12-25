@@ -1,10 +1,13 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { CheckIn } from './PersonalPlan'
 import { cloudReady, useCloud } from './cloud'
+import { stageOn } from './coach'
 import { FORMS } from './forms'
 import { DAYS, DEFAULT_KG, heavier, library, lighter, loadText } from './plan'
 import Plan, { target } from './PlanScreen'
 import Progress from './Progress'
 import Settings from './Settings'
+import { Shape, measuresAt, shapeOf } from './shape'
 import { advice } from './stats'
 import { change, countDone, dateKey, exportData, fromKey, lastTime, mergeBackup, readBackup, sessionDone, useStore, weekOf, weekday } from './store'
 
@@ -18,8 +21,9 @@ export default function App() {
   const [data, setData, saveFailed] = useStore()
   const [tab, setTab] = useState('workout')
   const [timer, setTimer] = useState(null)
-  const lib = useMemo(() => library(data), [data])
+  const lib = useMemo(() => library(data, stageOn(data.plan, dateKey(new Date()))), [data])
   const cloud = useCloud(data, setData)
+  const shape = useMemo(() => shapeOf(measuresAt(data.body)), [data.body])
 
   return (
     <div className="app">
@@ -30,8 +34,8 @@ export default function App() {
       </nav>
       {saveFailed && <p className="warning" role="alert">This browser is blocking storage, so your sets will not be saved.</p>}
       <main>
-        {tab === 'workout' && <Workout data={data} setData={setData} lib={lib} startRest={(s) => { unlockSound(); setTimer({ end: Date.now() + s * 1000 }) }}
-          startWork={(s, name) => { unlockSound(); beep(880, 0.5); setTimer({ end: Date.now() + s * 1000, name }) }} />}
+        {tab === 'workout' && <Shape value={shape}><Workout data={data} setData={setData} openPlan={() => setTab('progress')} startRest={(s) => { unlockSound(); setTimer({ end: Date.now() + s * 1000 }) }}
+          startWork={(s, name) => { unlockSound(); beep(880, 0.5); setTimer({ end: Date.now() + s * 1000, name }) }} /></Shape>}
         {tab === 'progress' && <Progress data={data} setData={setData} lib={lib} />}
         {tab === 'plan' && <Plan data={data} setData={setData} lib={lib} />}
         {tab === 'history' && <History data={data} setData={setData} lib={lib} cloud={cloud} />}
@@ -53,11 +57,13 @@ function useToday() {
   return today
 }
 
-function Workout({ data, setData, lib, startRest, startWork }) {
+function Workout({ data, setData, openPlan, startRest, startWork }) {
   const today = useToday()
   const [picked, setPicked] = useState(null)
   const selected = picked ?? today
   const date = fromKey(selected)
+  // Sets follow the stage of the plan on the day shown.
+  const lib = useMemo(() => library(data, stageOn(data.plan, selected)), [data, selected])
   const isFuture = selected > today
 
   const idFor = (key) => data.sessions[key]?.workoutId ?? lib.week[weekday(fromKey(key))]
@@ -65,7 +71,7 @@ function Workout({ data, setData, lib, startRest, startWork }) {
   const session = data.sessions[selected]
   // The weight used that day decides its sets and reps. Logs from before weights were saved were all the default.
   const onDay = (id) => {
-    const logged = session?.sets[id], ex = lib.exercise(id, session?.kg?.[id] ?? (countDone(logged) ? DEFAULT_KG : undefined))
+    const logged = session?.sets[id], ex = lib.exercise(id, session?.kg?.[id] ?? (countDone(logged) ? DEFAULT_KG : undefined), planned?.exercises.findIndex((x) => x.id === id))
     return { ...ex, sets: Math.max(ex.sets, (logged ?? []).findLastIndex((r) => r != null) + 1) }
   }
   const planned = lib.workout(workoutId)
@@ -132,6 +138,7 @@ function Workout({ data, setData, lib, startRest, startWork }) {
           <span>{total === 0 ? 'No exercises yet. Add some in Plan.' : done === total ? 'All done. Good work.' : `${done} of ${total} sets`}</span>
         </div>
       ))}
+      <CheckIn data={data} setData={setData} today={today} openPlan={openPlan} />
       </div>
 
       {workout && (

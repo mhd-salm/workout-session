@@ -2,11 +2,13 @@
 
 A five-day home workout plan for two dumbbells or no equipment at all, with 3D figures showing how to do each exercise.
 
-- A warm-up and five exercises for each training day. Choose the workout for each day, change what is in it, or add your own
+- A warm-up and five or six exercises for each training day. Choose the workout for each day, change what is in it, or add your own
 - 3D figures that show which muscles are under tension at each moment (estimates, not measurements)
 - Set and weight logging, a rest timer, a countdown for timed steps, and advice on when to add weight
 - Dumbbell presets from 2 to 30 kg. Sets and reps adjust to the weight you pick
 - Progress: a weekly body map, records, charts, body measurements and photos
+- An optional personal plan: enter your height and weight and it works in stages (learn the moves, lose fat, hold, build muscle), asks for new measurements, and moves you on when you are ready. The guidance it follows is listed in the app and in `src/coach.js`
+- The figure takes the shape of your measurements
 - Reminders through a calendar file
 - Your log stays in your browser. Export and restore a backup, or turn on sync below. Photos never leave the device
 
@@ -32,7 +34,8 @@ Then sign in from History with an emailed link.
 - `src/plan.js`: exercises, sets, reps and warm-ups
 - `src/forms.js`: technique tips
 - `src/poses.js`: 3D positions
+- `src/coach.js`: the personal plan and its limits
 - `src/tension.js`: how hard each muscle works through a move
-- `src/body.js`, `src/body.bin`: the 3D person, built by `tools/build-body.mjs` from the CC0 [MakeHuman](https://github.com/makehumancommunity/makehuman) body
+- `src/body.js`, `src/body.bin`: the 3D person, built by `tools/build-body.mjs`. Adapted from [human-muscle-rig](https://github.com/robin38n/human-muscle-rig) © 2026 Robin Neubauer, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), itself adapted from [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/) © The Database Center for Life Science, CC BY 4.0
 
-The exercises follow common technique but have not been reviewed by a trainer. Stop if something hurts.
+The exercises follow common technique but have not been reviewed by a trainer. Stop if something hurts. The personal plan is general advice for healthy adults, not medical care.

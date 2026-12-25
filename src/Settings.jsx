@@ -33,7 +33,7 @@ export default function Settings({ data, setData, lib }) {
           <div className="gear" role="group" aria-label="Your equipment">
             {[['dumbbells', 'Dumbbells'], ['none', 'No equipment']].map(([id, name]) => <button key={id} aria-pressed={data.equipment === id} onClick={() => equip(id)}>{name}</button>)}
           </div>
-          <p>{bare ? 'Five days that work your whole body using only the floor and a wall. A mat or towel makes it more comfortable.' : 'Five days with two dumbbells, plus a few moves with no weight. Some moves also use a sturdy chair.'}</p>
+          <p>{bare ? 'Five days that work your whole body using only the floor, a wall and a solid door frame. A mat or towel makes it more comfortable.' : 'Five days with two dumbbells, plus a few moves with no weight. Some moves also use a sturdy chair.'}</p>
           <p>Changes you make in Plan are kept for each choice.</p>
         </section>
 
@@ -62,6 +62,7 @@ export default function Settings({ data, setData, lib }) {
           </ul>
         </section>}
       </div>
+      <p className="note credit"><small>3D figure: <a href="https://github.com/robin38n/human-muscle-rig" target="_blank" rel="noreferrer">human-muscle-rig</a> © 2026 Robin Neubauer, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, changed for this app. Adapted from <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" target="_blank" rel="noreferrer">BodyParts3D</a>, © The Database Center for Life Science, licensed under CC Attribution 4.0 International.</small></p>
     </>
   )
 }

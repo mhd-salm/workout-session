@@ -1,7 +1,9 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { CoachPanel } from './PersonalPlan'
 import { loadText } from './plan'
 import { addPhoto, listPhotos, removePhoto } from './photos'
 import { historyOf, records, streak, trainedDays, volume, weekMuscles } from './stats'
+import { measuresAt, shapeOf } from './shape'
 import { dateKey, fromKey, weekOf } from './store'
 import { NAMES, heatColour } from './tension'
 
@@ -26,6 +28,7 @@ export default function Progress({ data, setData, lib }) {
         <div><dt>30-day total</dt><dd>{amount(recent.reduce((n, k) => n + volume(data, lib, k), 0))} <small>kg</small></dd></div>
       </dl>
       <div className="panels">
+        <CoachPanel data={data} setData={setData} today={today} />
         <WeekMap data={data} lib={lib} />
         <Lifts data={data} lib={lib} />
         <Body data={data} setData={setData} today={today} />
@@ -39,12 +42,13 @@ export default function Progress({ data, setData, lib }) {
 function WeekMap({ data, lib }) {
   const sets = useMemo(() => weekMuscles(data, lib), [data, lib])
   const heat = useMemo(() => Object.fromEntries(Object.keys(NAMES).map((m) => [m, Math.min(1, (sets[m] ?? 0) / ENOUGH)])), [sets])
+  const shape = useMemo(() => shapeOf(measuresAt(data.body)), [data.body])
   const missed = Object.keys(NAMES).filter((m) => heat[m] < 0.3)
   return (
     <section className="panel">
       <h2>Muscles this week</h2>
       <p>The last 7 days. Aim for about {ENOUGH} sets on each muscle.</p>
-      <Suspense fallback={<div className="demo-loading">Loading your body map…</div>}><BodyMap heat={heat} /></Suspense>
+      <Suspense fallback={<div className="demo-loading">Loading your body map…</div>}><BodyMap heat={heat} shape={shape} label="Body map of the muscles you trained this week. The list below has the same information." /></Suspense>
       <ul className="tension">
         {Object.entries(NAMES).map(([m, name]) => (
           <li key={m} title={`${name}: about ${Math.round(sets[m] ?? 0)} sets`}>
@@ -81,25 +85,47 @@ function Lifts({ data, lib }) {
   )
 }
 
-const MEASURES = { weight: ['Body weight', 'kg', 300], waist: ['Waist', 'cm', 250], chest: ['Chest', 'cm', 250], arm: ['Upper arm', 'cm', 100], thigh: ['Thigh', 'cm', 150] }
+const MEASURES = { height: ['Height', 'cm', 250], weight: ['Body weight', 'kg', 300], waist: ['Waist', 'cm', 250], chest: ['Chest', 'cm', 250], arm: ['Upper arm', 'cm', 100], thigh: ['Thigh', 'cm', 150] }
 
 function Body({ data, setData, today }) {
   const [shown, setShown] = useState('weight')
+  const [picked, setPicked] = useState(null)
   const save = (e) => {
     e.preventDefault()
     const form = new FormData(e.target), entry = {}
     for (const m in MEASURES) { const v = parseFloat(form.get(m)); if (v > 0) entry[m] = v }
     if (!Object.keys(entry).length) return
     setData((d) => ({ ...d, body: { ...d.body, [today]: { ...d.body[today], ...entry, at: Date.now() } } }))
-    setShown(Object.keys(entry)[0])
+    const first = Object.keys(entry).find((m) => m !== 'height')
+    if (first) setShown(first)
+    setPicked(null)
     e.target.reset()
   }
   const keys = Object.keys(data.body).sort()
   const latest = (m) => data.body[keys.findLast((k) => data.body[k][m])]?.[m]
+  const at = Math.min(picked ?? keys.length - 1, keys.length - 1), day = keys[at]
+  const now = useMemo(() => measuresAt(data.body, day), [data.body, day]), shape = useMemo(() => shapeOf(now), [now])
+  const changes = Object.entries(MEASURES).filter(([m]) => m !== 'height' && now[m]).map(([m, [name, unit]]) => {
+    const since = keys.find((k) => data.body[k][m])
+    return { m, name, unit, value: now[m], by: since < day ? now[m] - data.body[since][m] : null, since }
+  })
   const points = keys.filter((k) => data.body[k][shown]).map((key) => ({ key, value: data.body[key][shown] }))
   return (
     <section className="panel">
-      <h2>Body</h2>
+      <h2>Your body</h2>
+      <p>{shape ? 'The figure takes your shape here and in every exercise. Changes are drawn a little larger than life, so you can see them.' : 'Add your measurements and the figure takes your shape, here and in every exercise.'}</p>
+      <Suspense fallback={<div className="demo-loading">Loading your figure…</div>}><BodyMap shape={shape} label={`Figure in your shape${day ? ` on ${shortDate(day)}` : ''}. The numbers below have the same information.`} /></Suspense>
+      {keys.length > 1 && (
+        <label className="field through">{shortDate(day)}{at === keys.length - 1 ? ', latest' : at === 0 ? ', first' : ''}
+          <input type="range" min="0" max={keys.length - 1} value={at} aria-valuetext={shortDate(day)} onChange={(e) => setPicked(+e.target.value)} />
+          <span><small>First</small><small>Latest</small></span>
+        </label>
+      )}
+      {changes.length > 0 && (
+        <ul className="changes">
+          {changes.map((c) => <li key={c.m}><span>{c.name}</span><b>{amount(c.value)} {c.unit}</b><small>{c.by === null ? 'First entry' : c.by === 0 ? `Same as ${shortDate(c.since)}` : `${c.by > 0 ? '+' : '−'}${amount(Math.abs(c.by))} ${c.unit} since ${shortDate(c.since)}`}</small></li>)}
+        </ul>
+      )}
       <form className="measures" onSubmit={save}>
         {Object.entries(MEASURES).map(([m, [name, unit, max]]) => (
           <label className="field" key={m}>{name}, {unit}
@@ -111,7 +137,7 @@ function Body({ data, setData, today }) {
       {keys.length > 0 && (
         <>
           <label className="field">Show
-            <select value={shown} onChange={(e) => setShown(e.target.value)}>{Object.entries(MEASURES).map(([m, [name]]) => <option key={m} value={m}>{name}</option>)}</select>
+            <select value={shown} onChange={(e) => setShown(e.target.value)}>{Object.entries(MEASURES).filter(([m]) => m !== 'height').map(([m, [name]]) => <option key={m} value={m}>{name}</option>)}</select>
           </label>
           {points.length ? <LineChart points={points} unit={MEASURES[shown][1]} title={MEASURES[shown][0]} fit /> : <p>Nothing saved for this yet.</p>}
         </>

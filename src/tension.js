@@ -32,6 +32,8 @@ const LEVELS = {
   superman: { lowerBack: [0.15, 0.65, 1], glutes: [0.15, 0.6, 0.85], hamstrings: [0.1, 0.45, 0.65], rearShoulders: [0.1, 0.35, 0.55], traps: [0.1, 0.35, 0.55] },
   proneRow: { back: [0.3, 0.6, 0.85], rearShoulders: [0.45, 0.7, 0.95], traps: [0.4, 0.65, 0.9], lowerBack: 0.6, glutes: 0.35 },
   snowAngel: { rearShoulders: [0.55, 0.85, 0.75], traps: [0.55, 0.7, 0.8], back: [0.35, 0.55, 0.75], lowerBack: 0.6, glutes: 0.35 },
+  doorRow: { back: [0.4, 0.75, 0.95], biceps: [0.35, 0.65, 0.6], rearShoulders: [0.25, 0.55, 0.8], traps: [0.2, 0.5, 0.8], forearms: 0.6, abs: 0.3 },
+  handCurl: { biceps: [0.6, 0.95, 0.8], forearms: 0.5, triceps: 0.3 },
   birdDog: { lowerBack: [0.2, 0.45, 0.65], glutes: [0.15, 0.55, 0.8], abs: [0.35, 0.55, 0.65], shoulders: [0.25, 0.4, 0.55], hamstrings: [0.1, 0.35, 0.5] },
   bodySquat: { quads: [0.1, 0.6, 0.85], glutes: [0.1, 0.5, 0.8], hamstrings: [0.05, 0.25, 0.35], innerThighs: [0.1, 0.3, 0.5], abs: 0.3 },
   bodyLunge: { quads: [0.15, 0.65, 0.9], glutes: [0.1, 0.6, 0.85], hamstrings: [0.1, 0.35, 0.5], calves: [0.15, 0.3, 0.4], abs: 0.35 },
@@ -60,7 +62,7 @@ const LEVELS = {
 
 // Moves where one side does most of the work: that side, and how much the other side still does.
 export const LEAD = {
-  oneArmRow: ['R', 0.3], reverseLunge: ['L', 0.35], splitSquat: ['L', 0.35], easySplitSquat: ['R', 0.45],
+  oneArmRow: ['R', 0.3], handCurl: ['R', 0], reverseLunge: ['L', 0.35], splitSquat: ['L', 0.35], easySplitSquat: ['R', 0.45],
   hipThrust: ['L', 0.25], bodyBridge: ['L', 0.25], bodyLunge: ['L', 0.35], bodySplit: ['L', 0.45], bodyCalf: ['L', 0.1], oneLegHinge: ['L', 0.3], birdDog: ['L', 0.35], sidePlank: ['L', 0.35], march: ['R', 0.35], legSwing: ['R', 0.4], ankleRock: ['R', 0.4],
 }
 

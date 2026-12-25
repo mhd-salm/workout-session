@@ -39,6 +39,8 @@ export const MOTION = {
   superman: { ...ROW, lift: 0.9, top: 1.2, say: ['Lift', 'Lower slowly', 'Hold'] },
   proneRow: { ...ROW, lift: 1, lower: 1.6, top: 0.8, say: ['Pull your elbows down', 'Reach forward slowly', 'Squeeze'] },
   snowAngel: { first: 'lift', lift: 1.8, lower: 1.8, top: 0.4, rest: 0.4, say: ['Sweep to your hips', 'Sweep back overhead', 'Squeeze'] },
+  doorRow: { ...ROW, lift: 0.9, lower: 2, say: ['Pull your chest in', 'Lean back slowly', 'Squeeze'] },
+  handCurl: { ...CURL, lift: 1.8, lower: 2.4, say: ['Curl up, pushing down', 'Lower, still pushing', 'Squeeze'] },
   birdDog: { first: 'lift', lift: 1.2, lower: 1.5, top: 1, rest: 0.4, say: ['Reach out', 'Return slowly', 'Hold still'] },
   bodySquat: SQUAT, bodySplit: SQUAT, bodyLunge: { ...SQUAT, lift: 1.15, lower: 1.8, say: ['Drive up', 'Step back and lower', 'Hold'] },
   oneLegHinge: { ...SQUAT, lift: 1.1, lower: 2, say: ['Hips forward', 'Push your hips back', 'Stretch'] },

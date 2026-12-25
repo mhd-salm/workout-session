@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { createFigure } from './figure'
 import { MOTION, finishTime, hasReps, motionAt, repLength } from './motion'
 import { MISTAKES, POSES } from './poses'
+import { Shape } from './shape'
 import { NAMES, heatColour, musclesOf, tensionAt } from './tension'
 
 const between = (x, low, high) => Math.min(high, Math.max(low, x))
 const PITCH = 11
 
 export default function Demo({ id, name, avoid }) {
-  const pose = POSES[id]
+  const pose = POSES[id], shape = useContext(Shape)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const stage = useRef(null)
   const canvas = useRef(null)
@@ -26,14 +27,15 @@ export default function Demo({ id, name, avoid }) {
     seconds: 0, rep: 0, clock: 0, rate: playing ? 1 : 0, goTo: null, wrong: 0, dirty: true, touched: false,
     view: { yaw: pose.view, pitch: PITCH, zoom: 1 }, aim: { yaw: pose.view, pitch: PITCH, zoom: 1 },
   }
+  live.current.shape ??= shape
   Object.assign(live.current, { playing, wantWrong: wrong ? 1 : 0 })
 
   useEffect(() => {
-    let figure, closed = false
-    createFigure(canvas.current, id, () => { l.dirty = true }).then(
-      (made) => { if (closed) made.dispose(); else { figure = made; l.dirty = true } },
-      () => { if (!closed) setFailed(true) })
     const l = live.current, length = repLength(id)
+    let figure, closed = false
+    createFigure(canvas.current, id, l.shape).then(
+      (made) => { if (closed) return made.dispose(); figure = l.figure = made; made.reshape(l.shape); l.dirty = true },
+      () => { if (!closed) setFailed(true) })
     // Hanging dumbbells trail behind the hips.
     const drift = Math.sign((pose.b.hip?.[0] ?? 0) - (pose.a.hip?.[0] ?? 0))
     let frame, last = performance.now(), onScreen = true
@@ -90,8 +92,10 @@ export default function Demo({ id, name, avoid }) {
     frame = requestAnimationFrame(tick)
     const resize = new ResizeObserver(() => { l.dirty = true })
     resize.observe(canvas.current)
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); watch.disconnect(); closed = true; figure?.dispose() }
+    return () => { cancelAnimationFrame(frame); resize.disconnect(); watch.disconnect(); closed = true; figure?.dispose(); l.figure = null }
   }, [id, pose, still, strain])
+  // A new measurement reshapes the figure in place.
+  useEffect(() => { const l = live.current; l.shape = shape; l.figure?.reshape(shape); l.dirty = true }, [shape])
 
   const move = (yaw, pitch = 0) => {
     const l = live.current

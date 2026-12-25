@@ -26,7 +26,7 @@ const EXERCISES = {
   gobletSquat: { name: 'Goblet squat', load: 'single', sets: 4, reps: [12, 25], rest: 75, harder: 'Hold both dumbbells at your shoulders and pause at the bottom.' },
   rdl: { name: 'Romanian deadlift', load: 'pair', sets: 4, reps: [12, 20], rest: 75, harder: 'Put most of your weight on one leg, using the back foot for balance.' },
   reverseLunge: { name: 'Reverse lunge', load: 'pair', side: true, sets: 3, reps: [8, 15], rest: 75, harder: 'Stand your front foot on a low step.' },
-  calfRaise: { name: 'Calf raise', load: 'pair', sets: 3, reps: [15, 30], rest: 45, harder: 'Do them one leg at a time, holding one dumbbell.' },
+  calfRaise: { name: 'Calf raise', load: 'pair', sets: 4, reps: [15, 30], rest: 45, harder: 'Do them one leg at a time, holding one dumbbell.' },
   plank: { name: 'Plank', load: 'body', unit: 'sec', sets: 3, reps: [30, 60], rest: 45, harder: 'Lift one foot, and switch halfway.' },
 
   hammerCurl: { name: 'Hammer curl', load: 'pair', sets: 3, reps: [8, 15], rest: 60, harder: 'Pause for 2 seconds halfway up.' },
@@ -35,18 +35,20 @@ const EXERCISES = {
   splitSquat: { name: 'Bulgarian split squat', load: 'pair', side: true, sets: 3, reps: [8, 15], rest: 90, harder: 'Pause for 2 seconds at the bottom.' },
   hipThrust: { name: 'One-leg glute bridge', load: 'single', side: true, sets: 3, reps: [10, 20], rest: 60, harder: 'Hold the top for 3 seconds.' },
   sumoSquat: { name: 'Sumo squat', load: 'single', sets: 3, reps: [15, 25], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
-  widePushUp: { name: 'Wide push-up', load: 'body', sets: 3, reps: [6, 18], rest: 60, harder: 'Pause for 2 seconds just above the floor.' },
+  widePushUp: { name: 'Wide push-up', load: 'body', sets: 4, reps: [6, 18], rest: 60, harder: 'Pause for 2 seconds just above the floor.' },
   pikePushUp: { name: 'Pike push-up', load: 'body', sets: 4, reps: [5, 12], rest: 90, harder: 'Take 4 seconds to lower each rep.' },
   plankReach: { name: 'Plank reach', load: 'body', side: true, sets: 3, reps: [6, 12], rest: 45, harder: 'Bring your feet closer together.' },
   mountainClimber: { name: 'Mountain climber', load: 'body', unit: 'sec', sets: 3, reps: [20, 45], rest: 45, harder: 'Go faster, keeping your hips still.' },
   superman: { name: 'Superman', load: 'body', sets: 3, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
+  doorRow: { name: 'Door frame row', load: 'body', sets: 4, reps: [8, 20], rest: 75, harder: 'Walk your feet further forward so you lean back more.' },
+  handCurl: { name: 'Hand-resisted curl', load: 'body', side: true, sets: 4, reps: [8, 15], rest: 45, harder: 'Push down harder with the top hand, or lower for 4 seconds.' },
   proneRow: { name: 'Floor pull-down', load: 'body', sets: 4, reps: [10, 20], rest: 45, harder: 'Hold the squeeze for 3 seconds.' },
-  snowAngel: { name: 'Reverse snow angel', load: 'body', sets: 3, reps: [8, 15], rest: 45, harder: 'Take 4 seconds each way.' },
+  snowAngel: { name: 'Reverse snow angel', load: 'body', sets: 4, reps: [8, 15], rest: 45, harder: 'Take 4 seconds each way.' },
   birdDog: { name: 'Bird dog', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 45, harder: 'Lift the toes of the kneeling leg off the floor.' },
   bodySquat: { name: 'Bodyweight squat', load: 'body', sets: 4, reps: [15, 30], rest: 60, harder: 'Take 4 seconds down and pause for 2 at the bottom.' },
   bodyLunge: { name: 'Reverse lunge, no weight', load: 'body', side: true, sets: 3, reps: [10, 20], rest: 60, harder: 'Pause for 2 seconds at the bottom.' },
   oneLegHinge: { name: 'One-leg hinge', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
-  bodyCalf: { name: 'One-leg calf raise', load: 'body', side: true, sets: 3, reps: [10, 25], rest: 45, harder: 'Hold the top for 3 seconds.' },
+  bodyCalf: { name: 'One-leg calf raise', load: 'body', side: true, sets: 4, reps: [10, 25], rest: 45, harder: 'Hold the top for 3 seconds.' },
   wallSit: { name: 'Wall sit', load: 'body', unit: 'sec', sets: 3, reps: [30, 60], rest: 60, harder: 'Lift one heel, and switch halfway.' },
   bodySplit: { name: 'Split squat, no weight', load: 'body', side: true, sets: 4, reps: [8, 20], rest: 60, harder: 'Pause for 2 seconds at the bottom.' },
   bodyBridge: { name: 'One-leg bridge, no weight', load: 'body', side: true, sets: 3, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
@@ -96,16 +98,16 @@ export const WORKOUTS = [
   workout('pull', 'Pull', 'Back, rear shoulders, biceps', ['oneArmRow', 'bentRow', 'pullover', 'reverseFly', 'curl']),
   workout('legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['gobletSquat', 'rdl', 'reverseLunge', 'calfRaise', 'plank']),
   workout('upper', 'Upper body', 'A bit of everything above the waist', ['shoulderPress', 'oneArmRow', 'floorPress', 'hammerCurl', 'closePushUp']),
-  workout('lower', 'Lower body and core', 'One leg at a time, glutes, abs', ['splitSquat', 'hipThrust', 'sumoSquat', 'deadBug', 'sidePlank']),
+  workout('lower', 'Lower body and core', 'One leg at a time, glutes, abs', ['splitSquat', 'hipThrust', 'sumoSquat', 'calfRaise', 'deadBug', 'sidePlank']),
 ]
 
-// The same five days with nothing but a floor and a wall. Kept in the same order as above.
+// The same five days with nothing but a floor, a wall and a door frame. Kept in the same order as above.
 const NO_EQUIPMENT = [
   workout('free-push', 'Push', 'Chest, shoulders, triceps', ['pushUp', 'pikePushUp', 'widePushUp', 'closePushUp', 'plankReach']),
-  workout('free-pull', 'Pull', 'Back, rear shoulders, lower back', ['proneRow', 'superman', 'reverseFly', 'snowAngel', 'birdDog']),
+  workout('free-pull', 'Pull', 'Back, rear shoulders, biceps', ['doorRow', 'proneRow', 'handCurl', 'reverseFly', 'superman']),
   workout('free-legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['bodySquat', 'bodyLunge', 'oneLegHinge', 'bodyCalf', 'plank']),
-  workout('free-upper', 'Upper body', 'A bit of everything above the waist', ['pikePushUp', 'proneRow', 'pushUp', 'superman', 'mountainClimber']),
-  workout('free-lower', 'Lower body and core', 'One leg at a time, glutes, abs', ['bodySplit', 'bodyBridge', 'wallSit', 'deadBug', 'sidePlank']),
+  workout('free-upper', 'Upper body', 'A bit of everything above the waist', ['pikePushUp', 'doorRow', 'pushUp', 'handCurl', 'mountainClimber']),
+  workout('free-lower', 'Lower body and core', 'One leg at a time, glutes, abs', ['bodySplit', 'bodyBridge', 'wallSit', 'bodyCalf', 'deadBug', 'sidePlank']),
 ]
 export const EQUIPMENT = { dumbbells: WORKOUTS, none: NO_EQUIPMENT }
 const BUILT_IN = [...WORKOUTS, ...NO_EQUIPMENT]
@@ -137,17 +139,26 @@ export const loadText = ({ load, kg }) => (load === 'pair' ? `2 × ${kg} kg` : l
 const WARM = { push: 'Upper body', legs: 'Legs' }
 export const WARM_CHOICES = Object.entries(WARM)
 
+export const STAGE_IDS = ['start', 'lose', 'hold', 'build', 'steady', 'train']
+// How a stage of the personal plan changes the sets. The first weeks have two sets of everything. Building muscle
+// adds one to the first two exercises of a workout after two weeks, once they are at their full number.
+function stageSets(stage, sets, full, place) {
+  if (stage?.id === 'start') return Math.min(sets, 2)
+  return stage?.id === 'build' && stage.day >= 14 && place < 2 && sets >= full ? sets + 1 : sets
+}
+
 // The programme with the person's own changes on top: weights, exercises, workouts and week.
-export function library(data) {
+// `stage` is { id, day } from the personal plan, or nothing without one. `place` is where an exercise comes in its workout.
+export function library(data, stage) {
   const ready = EQUIPMENT[data.equipment], bare = data.equipment === 'none'
-  const exercise = (id, onDay) => {
+  const exercise = (id, onDay, place) => {
     const own = data.custom[id], base = own ?? EXERCISES[id]
     // `figure` is the 3D move shown; an own exercise may have none.
     if (!base) return undefined
     const kg = onDay ?? data.kg[id] ?? data.dumbbell, fit = atWeight(base, kg, base.madeFor ?? DEFAULT_KG), more = data.moreSets[id]
     // `fullSets` is what the exercise builds back up to, one set at a time.
-    const sets = more?.kg === kg ? Math.max(fit.sets, Math.min(more.sets, base.sets)) : fit.sets
-    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, kg, sets, fullSets: base.sets }
+    const usual = more?.kg === kg ? Math.max(fit.sets, Math.min(more.sets, base.sets)) : fit.sets, sets = stageSets(stage, usual, base.sets, place)
+    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, kg, sets, fullSets: stage?.id === 'start' ? sets : base.sets }
   }
   const build = (id) => {
     const base = BUILT_IN.find((w) => w.id === id), mine = data.workouts[id]
@@ -156,7 +167,7 @@ export function library(data) {
     return {
       id, own: !base, changed: !!mine, name: mine?.name ?? base.name, focus: base ? base.focus : 'Your own workout',
       warmup: (base ?? ready.find((w) => w.id === matching(mine.warm ?? 'push', data.equipment))).warmup.map((m) => (!bare && data.dumbbell >= 15 && WITH_DUMBBELL.includes(m.id) ? { ...m, tip: `${m.tip} Your dumbbell is heavy for a warm-up, so use a water bottle or empty hands.` } : m)),
-      exercises: ids.map((x) => exercise(x)).filter((ex) => ex && !ex.gone),
+      exercises: ids.map((x, i) => exercise(x, undefined, i)).filter((ex) => ex && !ex.gone),
     }
   }
   const workouts = [...ready.map((w) => w.id), ...Object.keys(data.workouts).filter((id) => !BUILT_IN.some((w) => w.id === id) && !data.workouts[id].gone)].map(build)

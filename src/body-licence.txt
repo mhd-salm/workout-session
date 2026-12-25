@@ -1,3 +1,13 @@
-body.bin is built by tools/build-body.mjs from the MakeHuman base mesh, rig and
-targets (github.com/makehumancommunity/makehuman), released under CC0 1.0
-Universal: https://creativecommons.org/publicdomain/zero/1.0/
+body.bin is adapted from:
+
+human-muscle-rig (c) 2026 Robin Neubauer, licensed under CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://github.com/robin38n/human-muscle-rig (release 1.1.1)
+
+Adapted from BodyParts3D, (c) The Database Center for Life Science
+licensed under CC Attribution 4.0 International
+https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
+
+Changes made by tools/build-body.mjs: muscles, bones and tendons were joined into one
+simplified mesh and given a new skeleton and weights, proportions were adjusted, and
+surfaces that are never visible were removed.

@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react'
-import { DEFAULT_KG, DEFAULT_REST, EQUIPMENT, EXERCISE_IDS, PRESETS } from './plan.js'
+import { DEFAULT_KG, DEFAULT_REST, EQUIPMENT, EXERCISE_IDS, PRESETS, STAGE_IDS } from './plan.js'
 
 const KEY = 'gym.v1'
 // What the person can change about the programme. These travel together, newest wins.
-const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00' }
+const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00', plan: null }
 const EMPTY = { ...SETTINGS, settingsAt: 0, sessions: {}, body: {} }
 
 // sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, feel: { exerciseId: 'easy' | 'right' | 'hard' } } }
-// body:     { 'YYYY-MM-DD': { at, weight, waist, chest, arm, thigh } }
+// body:     { 'YYYY-MM-DD': { at, height, weight, waist, chest, arm, thigh } }
 // week:     seven workout ids or 'rest', Monday first; null follows restDays
 // equipment: 'dumbbells' or 'none', which decides the ready-made workouts
 // dumbbell: kilograms of one dumbbell; `kg` holds exercises that use a different one
 // moreSets: { exerciseId: { kg, sets } }, sets added back since moving to that weight
 // custom:   { id: { name, figure, load, unit, side, sets, reps, rest, harder, madeFor, gone } }, madeFor being the weight its sets and reps suit
 // workouts: { id: { name, items: [exerciseId], warm, gone } }, changes to built-in ones or new ones
+// plan:     null, or { age: 'under18' | 'adult' | 'over64', lower, goal, stages: [{ id, from, weight }] }, the personal plan in coach.js
 // `at` and `settingsAt` say when something was last changed, so two devices can be combined.
 
 // Changes to settings go through here, so they are stamped.
@@ -106,6 +107,8 @@ export function checkData(b) {
   need(each(d.custom, (x) => isObject(x) && typeof x.name === 'string' && ['pair', 'single', 'body'].includes(x.load) && (x.figure == null || EXERCISE_IDS.includes(x.figure)) &&
     Number.isInteger(x.sets) && x.sets > 0 && x.sets <= 10 && Array.isArray(x.reps) && x.reps.length === 2 && x.reps.every(Number.isFinite) && Number.isFinite(x.rest) && (x.madeFor == null || weight(x.madeFor))))
   need(each(d.workouts, (w) => isObject(w) && typeof w.name === 'string' && Array.isArray(w.items) && w.items.every((x) => typeof x === 'string') && (w.warm == null || ['push', 'legs'].includes(w.warm))))
+  need(d.plan === null || (isObject(d.plan) && ['under18', 'adult', 'over64'].includes(d.plan.age) && typeof d.plan.lower === 'boolean' && ['auto', 'lose', 'build', 'steady'].includes(d.plan.goal) &&
+    Array.isArray(d.plan.stages) && d.plan.stages.length > 0 && d.plan.stages.every((s) => isObject(s) && STAGE_IDS.includes(s.id) && DAY.test(s.from) && Number.isFinite(s.weight) && s.weight > 0)))
   return Object.fromEntries(Object.keys(EMPTY).map((k) => [k, d[k]]))
 }
 export const readBackup = (text) => checkData(JSON.parse(text))
