@@ -204,7 +204,7 @@ function Exercise({ ex, sets, last, open, onToggle, readOnly, log }) {
       </h2>
       {open && (
         <div className="detail">
-          <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo id={ex.id} name={ex.name} /></Suspense>
+          <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo id={ex.id} name={ex.name} avoid={FORMS[ex.id][2]} /></Suspense>
           {last && <p className="last">Last time: {last.sets.map((r) => r ?? '–').join(', ')} {unitOf(ex)}</p>}
           <p className={maxedOut ? 'harder now' : 'harder'}>
             <b>{maxedOut ? 'Time to make it harder:' : `When every set reaches ${ex.reps[1]}:`}</b> {ex.harder}

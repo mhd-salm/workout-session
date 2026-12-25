@@ -1,86 +1,190 @@
 import { useEffect, useRef, useState } from 'react'
 import { createFigure } from './figure'
-import { POSES } from './poses'
+import { finishTime, hasReps, motionAt, repLength } from './motion'
+import { HELPERS, MISTAKES, POSES } from './poses'
 
 const MUSCLES = {
-  chest: 'chest', triceps: 'triceps', shoulders: 'shoulders', rearShoulders: 'rear shoulders', back: 'back', biceps: 'biceps', forearms: 'forearms',
-  quads: 'front thighs', hamstrings: 'back thighs', glutes: 'glutes', innerThighs: 'inner thighs', calves: 'calves', abs: 'abs', obliques: 'side abs',
+  chest: 'chest', triceps: 'triceps', shoulders: 'shoulders', rearShoulders: 'rear shoulders', back: 'back', traps: 'upper back', lowerBack: 'lower back',
+  biceps: 'biceps', forearms: 'forearms', quads: 'front thighs', hamstrings: 'back thighs', glutes: 'glutes', innerThighs: 'inner thighs',
+  calves: 'calves', abs: 'abs', obliques: 'side abs',
 }
-const ease = (x) => x * x * (3 - 2 * x)
-// One rep: pause, move, pause, return a little slower.
-const REP = 4.4, LOOP = 3
-const progress = (s, loop) => loop ? s / LOOP : (s < 0.6 ? 0 : s < 2 ? ease((s - 0.6) / 1.4) : s < 2.6 ? 1 : 1 - ease((s - 2.6) / 1.8))
+const list = (names) => names.map((m) => MUSCLES[m]).join(', ')
+const between = (x, low, high) => Math.min(high, Math.max(low, x))
+const PITCH = 11
 
-export default function Demo({ id, name }) {
+export default function Demo({ id, name, avoid }) {
   const pose = POSES[id]
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const stage = useRef(null)
   const canvas = useRef(null)
-  const view = useRef({ yaw: pose.view, seconds: 0, rep: 0, dirty: true })
-  const [playing, setPlaying] = useState(() => !pose.hold && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [playing, setPlaying] = useState(!still)
+  const [wrong, setWrong] = useState(false)
   const [phase, setPhase] = useState('start')
+  const [cue, setCue] = useState('')
+  const [full, setFull] = useState(false)
   const [failed, setFailed] = useState(false)
-  const playingRef = useRef(playing)
-  playingRef.current = playing
+  // Everything that changes every frame lives here, outside React.
+  const live = useRef(null)
+  live.current ??= {
+    seconds: 0, rep: 0, clock: 0, rate: playing ? 1 : 0, goTo: null, wrong: 0, dirty: true, touched: false,
+    view: { yaw: pose.view, pitch: PITCH, zoom: 1 }, aim: { yaw: pose.view, pitch: PITCH, zoom: 1 },
+  }
+  Object.assign(live.current, { playing, wantWrong: wrong ? 1 : 0 })
 
   useEffect(() => {
     let figure
     try { figure = createFigure(canvas.current, id) } catch { setFailed(true); return }
+    const l = live.current, length = repLength(id)
+    // Hanging dumbbells trail behind the hips.
+    const drift = Math.sign((pose.b.hip?.[0] ?? 0) - (pose.a.hip?.[0] ?? 0))
     let frame, last = performance.now(), onScreen = true
     // Rest when scrolled out of view, to save battery.
     const watch = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting })
     watch.observe(canvas.current)
-    const v = view.current
+
     const tick = (now) => {
-      const dt = Math.min(0.1, (now - last) / 1000)
-      last = now
-      if (playingRef.current && onScreen) {
-        v.seconds += dt
-        const length = pose.loop ? LOOP : REP
-        if (v.seconds >= length) { v.seconds -= length; v.rep++ }
-        setPhase(v.seconds < 0.6 ? 'start' : v.seconds >= 2 && v.seconds < 2.6 ? 'finish' : 'moving')
-        v.dirty = true
-      }
-      if (v.dirty) {
-        v.dirty = false
-        figure.draw(progress(v.seconds, pose.loop), v.yaw, !!pose.alternate && v.rep % 2 === 1)
-      }
       frame = requestAnimationFrame(tick)
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      if (!onScreen) return
+      const glide = (from, to, speed) => Math.abs(to - from) < 0.001 ? to : still ? to : from + (to - from) * (1 - Math.exp(-speed * dt))
+
+      // Speed up and slow down gently instead of freezing.
+      l.rate = glide(l.rate, l.playing ? 1 : 0, 9)
+      if (l.goTo !== null) {
+        // Move through the rep to the position that was asked for.
+        l.seconds = glide(l.seconds, l.goTo, 6)
+        if (l.seconds === l.goTo) l.goTo = null
+        l.dirty = true
+      } else if (l.rate > 0) {
+        l.seconds += dt * l.rate
+        if (l.seconds >= length) { l.seconds -= length; l.rep++ }
+      }
+      l.clock += dt * l.rate
+      if (l.rate > 0) l.dirty = true
+
+      const nextWrong = glide(l.wrong, l.wantWrong, 6)
+      if (nextWrong !== l.wrong) { l.wrong = nextWrong; l.dirty = true }
+      for (const key of ['yaw', 'pitch', 'zoom']) {
+        const next = glide(l.view[key], l.aim[key], 12)
+        if (next !== l.view[key]) { l.view[key] = next; l.dirty = true }
+      }
+      if (!l.dirty) return
+      l.dirty = false
+
+      const m = motionAt(id, l.seconds)
+      setPhase(m.phase)
+      setCue(m.cue)
+      // A slow drift of the camera shows depth, until the person takes over.
+      const wander = l.touched ? 0 : 7 * Math.sin(l.clock * 0.45)
+      figure.draw(m.t, { ...l.view, yaw: l.view.yaw + wander }, {
+        mirrored: !!pose.alternate && l.rep % 2 === 1,
+        wrong: l.wrong, breath: m.breath, effort: m.effort,
+        sway: [0.35 * Math.sin(l.clock * 1.1), 0.3 * Math.sin(l.clock * 0.8 + 1)],
+        swing: -m.speed * 2.5 * drift * l.rate,
+        pulse: 0.5 + 0.5 * Math.sin(l.clock * 5),
+      })
     }
     frame = requestAnimationFrame(tick)
-    const resize = new ResizeObserver(() => { v.dirty = true })
+    const resize = new ResizeObserver(() => { l.dirty = true })
     resize.observe(canvas.current)
     return () => { cancelAnimationFrame(frame); resize.disconnect(); watch.disconnect(); figure.dispose() }
-  }, [id, pose])
+  }, [id, pose, still])
 
-  const turn = (degrees) => { view.current.yaw += degrees; view.current.dirty = true }
+  const move = (yaw, pitch = 0) => {
+    const l = live.current
+    if (!l.touched) {
+      l.touched = true
+      l.view.yaw = l.aim.yaw = l.view.yaw + 7 * Math.sin(l.clock * 0.45)
+    }
+    l.aim.yaw += yaw
+    l.aim.pitch = between(l.aim.pitch + pitch, 1, 85)
+  }
+  const zoom = (by) => { const { aim } = live.current; aim.zoom = between(aim.zoom * by, 0.7, 3.5) }
+  const look = (yaw, pitch = PITCH) => {
+    move(0)
+    const { aim } = live.current
+    const target = yaw - (pose.a.side ? 90 : 0)
+    // Take the short way round.
+    aim.yaw += ((((target - aim.yaw) % 360) + 540) % 360) - 180
+    aim.pitch = pitch
+    aim.zoom = 1
+  }
   const jump = (where) => {
-    Object.assign(view.current, { seconds: where === 'start' ? 0 : 2.2, dirty: true })
-    setPhase(where)
+    const l = live.current
+    l.goTo = where === 'start' ? (l.seconds > repLength(id) / 2 ? repLength(id) - 0.001 : 0) : finishTime(id)
     setPlaying(false)
   }
-  const dragX = useRef(null)
-  const drag = (e) => {
-    if (dragX.current === null) return
-    turn((dragX.current - e.clientX) * 0.6)
-    dragX.current = e.clientX
-  }
-  const release = () => { dragX.current = null }
 
-  if (failed) return <p className="note">This browser cannot show the 3D figure. The written steps below still apply.</p>
+  // One finger or the mouse turns the figure; two fingers zoom.
+  const fingers = useRef(new Map())
+  const press = (e) => { fingers.current.set(e.pointerId, [e.clientX, e.clientY]); e.currentTarget.setPointerCapture(e.pointerId) }
+  const drag = (e) => {
+    const all = fingers.current, before = all.get(e.pointerId)
+    if (!before) return
+    const spread = () => { const [a, b] = [...all.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) }
+    const was = all.size === 2 ? spread() : 0
+    all.set(e.pointerId, [e.clientX, e.clientY])
+    if (all.size === 2) zoom(spread() / Math.max(1, was))
+    else move((before[0] - e.clientX) * 0.5, (e.clientY - before[1]) * 0.35)
+  }
+  const release = (e) => fingers.current.delete(e.pointerId)
+  const keys = (e) => {
+    const action = { ArrowLeft: () => move(-15), ArrowRight: () => move(15), ArrowUp: () => move(0, 10), ArrowDown: () => move(0, -10), '+': () => zoom(1.25), '=': () => zoom(1.25), '-': () => zoom(0.8) }[e.key]
+    if (action) { e.preventDefault(); action() }
+  }
+
+  // In full screen the wheel zooms; on the page it keeps scrolling.
+  useEffect(() => {
+    if (!full) return
+    const el = stage.current
+    const wheel = (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0012)) }
+    const escape = (e) => { if (e.key === 'Escape') setFull(false) }
+    el.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('keydown', escape)
+    document.body.style.overflow = 'hidden'
+    return () => { el.removeEventListener('wheel', wheel); window.removeEventListener('keydown', escape); document.body.style.overflow = '' }
+  }, [full])
+
+  if (failed) return <p className="note">This browser cannot show the 3D figure. The written steps still apply.</p>
   return (
-    <figure className="demo">
-      <canvas ref={canvas} tabIndex={0} role="img"
-        aria-label={`3D figure showing the ${name.toLowerCase()}. Use the left and right arrow keys to turn it.`}
-        onPointerDown={(e) => { dragX.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId) }}
-        onPointerMove={drag} onPointerUp={release} onPointerCancel={release}
-        onKeyDown={(e) => { if (e.key === 'ArrowLeft') turn(-15); if (e.key === 'ArrowRight') turn(15) }} />
-      <figcaption><i /> Works your {pose.muscles.map((m) => MUSCLES[m]).join(', ')}. Drag to turn.</figcaption>
-      {!pose.hold && (
-        <div className="demo-controls">
-          {!pose.loop && <button aria-pressed={phase === 'start'} onClick={() => jump('start')}>Start</button>}
-          {!pose.loop && <button aria-pressed={phase === 'finish'} onClick={() => jump('finish')}>Finish</button>}
-          <button onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
+    <figure className={full ? 'demo full' : 'demo'}>
+      {MISTAKES[id] && (
+        <div className="demo-form" role="group" aria-label="Which form to show">
+          <button aria-pressed={!wrong} onClick={() => setWrong(false)}>✓ Correct form</button>
+          <button aria-pressed={wrong} onClick={() => setWrong(true)}>✕ Common mistake</button>
         </div>
       )}
+      <div ref={stage} className={wrong ? 'stage wrong' : 'stage'}>
+        <canvas ref={canvas} tabIndex={0} role="img"
+          aria-label={`3D figure showing ${wrong ? 'the common mistake in' : 'correct form for'} the ${name.toLowerCase()}. Arrow keys turn it, plus and minus zoom.`}
+          onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release} onKeyDown={keys} />
+        <p className="cue" aria-hidden="true">{wrong ? 'Not like this' : cue}</p>
+        <div className="demo-tools">
+          <button aria-label="Zoom in" onClick={() => zoom(1.3)}>+</button>
+          <button aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}>−</button>
+          <button aria-label={full ? 'Close full screen' : 'Full screen'} onClick={() => setFull(!full)}>{full ? '✕' : '⛶'}</button>
+        </div>
+      </div>
+      {wrong && <p className="mistake"><b>Avoid:</b> {avoid}</p>}
+      <div className="demo-controls">
+        {hasReps(id) && (
+          <>
+            <button aria-pressed={phase === 'start'} onClick={() => jump('start')}>Start</button>
+            <button aria-pressed={phase === 'finish'} onClick={() => jump('finish')}>Finish</button>
+          </>
+        )}
+        <button onClick={() => { live.current.goTo = null; setPlaying(!playing) }}>{playing ? 'Pause' : 'Play'}</button>
+      </div>
+      <div className="demo-views" role="group" aria-label="View from">
+        {[['Front', 90], ['Side', 0], ['Back', -90], ['Above', 0, 80]].map(([label, yaw, pitch]) => (
+          <button key={label} onClick={() => look(yaw, pitch)}>{label}</button>
+        ))}
+      </div>
+      <figcaption>
+        <span><i className="main" /> Main: {list(pose.muscles)}</span>
+        <span><i className="helper" /> Also working: {list(HELPERS[id])}</span>
+      </figcaption>
     </figure>
   )
 }
