@@ -1,199 +1,151 @@
-// Draws the jointed body from poses.js with three.js.
+// Draws the person from body.js, their equipment and the room with three.js.
 import * as THREE from 'three'
-import { soft } from './motion'
-import { HELPERS, LEN, MISTAKES, POSES, solve } from './poses'
+import { createRig, loadBody } from './body'
+import { HELPERS, MISTAKES, POSES, solve } from './poses'
 
 const { Vector3: V, Color, Matrix4, Quaternion } = THREE
-const SKIN = new Color('#d9b79b'), SHORTS = new Color('#2b4438')
-const HAIR = new Color('#3a2c25'), SHOE = new Color('#f4f7f5'), ACTIVE = new Color('#e8541f'), HELPER = new Color('#f0a93b')
-const MUSCLE = new Color('#b9745a'), SHADE = new Color('#8f5a45')
+const ACTIVE = new Color('#ee4a17'), HELPER = new Color('#f2a52c')
 
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-const band = (a, b, x, soft) => smooth(a - soft, a + soft, x) * (1 - smooth(b - soft, b + soft, x))
-
-function curve(points, x) {
-  let i = 0
-  while (i < points.length - 2 && x > points[i + 1][0]) i++
-  const p = (n) => points[Math.min(points.length - 1, Math.max(0, n))]
-  const [a, b] = [p(i), p(i + 1)], [z, c] = [p(i - 1), p(i + 2)]
-  const t = Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])))
-  return [1, 2, 3].map((k) => 0.5 * (2 * a[k] + (b[k] - z[k]) * t + (2 * z[k] - 5 * a[k] + 4 * b[k] - c[k]) * t * t + (3 * a[k] - z[k] - 3 * b[k] + c[k]) * t ** 3))
-}
-
-// A rounded body part along local +Y. Rows are [y, half width, front depth, back depth];
-// front is +X and the sides are ±Z. paint(y, facing, side) returns the colour and
-// how much this spot belongs to a main or helping muscle, and how far it bulges.
-function bodyPart(rows, paint, N = 48, M = 40) {
-  const pos = [], col = [], work = [], idx = []
-  const y0 = rows[0][0], y1 = rows.at(-1)[0]
-  for (let i = 0; i <= N; i++) {
-    // Rings bunch up at both ends so the caps look round.
-    const s = 0.5 - 0.5 * Math.cos((Math.PI * i) / N)
-    const y = y0 + (y1 - y0) * s
-    const [w, f, b] = curve(rows, y)
-    for (let j = 0; j <= M; j++) {
-      const a = (j / M) * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a)
-      const { color: c, main = 0, helper = 0, relief = 0 } = paint(y, cx, cz)
-      const x = cx * Math.max(0, cx > 0 ? f : b), z = cz * Math.max(0, w), r = Math.hypot(x, z)
-      const out = r > 0.5 ? 1 + relief / r : 1
-      pos.push(x * out, y, z * out)
-      work.push(main, helper)
-      col.push(c.r, c.g, c.b)
-      if (i < N && j < M) { const q = i * (M + 1) + j; idx.push(q, q + M + 1, q + 1, q + 1, q + M + 1, q + M + 2) }
-    }
+// Skin, hair, brows, lips, shorts and shoes are coloured by where they sit on the body.
+const LOOK = /* glsl */`
+  vec3 q = vRest;
+  float grain = sin(q.x * 9.1 + q.y * 13.7) * sin(q.y * 11.3 - q.z * 12.9) * sin(q.z * 8.7 + q.x * 6.1);
+  float fine = sin(q.x * 31.0 + q.z * 17.0) * sin(q.y * 27.0 + q.z * 23.0);
+  vec3 tone = vec3(0.56, 0.325, 0.22);
+  float crease = clamp((vLook.y - 0.5) * 2.0, -1.0, 1.0);
+  tone *= 1.0 - 0.42 * smoothstep(0.03, 0.7, crease) + 0.16 * smoothstep(0.02, 0.6, -crease);
+  tone = mix(tone, tone * vec3(1.05, 0.86, 0.82), 0.5 + 0.5 * grain * 0.5);
+  float rough = 0.56 + 0.06 * grain;
+  // Head
+  vec3 h = q - eye;
+  float side = abs(q.z);
+  if (vLook.x < 0.5 && h.y > -14.0) {
+    float line = mix(-4.2, 5.3, smoothstep(-13.5, -2.5, h.x)) + 1.1 * smoothstep(3.5, 6.5, side) * smoothstep(-9.0, -3.0, h.x);
+    line -= 6.0 * smoothstep(5.8, 6.6, side) * smoothstep(-8.6, -7.8, h.x) * (1.0 - smoothstep(-5.6, -4.8, h.x));
+    float ear = smoothstep(7.35, 7.7, side) * (1.0 - smoothstep(1.4, 2.4, h.y));
+    float hair = smoothstep(line - 0.35, line + 0.35, h.y + 0.25 * fine) * (1.0 - ear);
+    float brow = smoothstep(0.0, 0.3, 0.55 - abs(h.y - 1.8 - 0.35 * sin(clamp((side - 1.6) / 4.0, 0.0, 1.0) * 3.0) + 0.0)) * smoothstep(1.2, 1.7, side) * (1.0 - smoothstep(4.6, 5.4, side)) * step(-2.0, h.x);
+    float stubble = smoothstep(-3.6, -6.0, h.y) * smoothstep(-8.0, -5.0, h.x) * (1.0 - smoothstep(-11.0, -12.5, h.y)) * step(-13.0, h.y);
+    float lips = smoothstep(1.0, 0.75, length(vec2((side) / 2.5, (h.y + lipY) / 0.85))) * step(0.0, h.x);
+    tone = mix(tone, vec3(0.20, 0.125, 0.09), 0.22 * stubble * (1.0 - lips));
+    tone = mix(tone, vec3(0.50, 0.20, 0.16), 0.55 * lips);
+    tone = mix(tone, vec3(0.035, 0.022, 0.016) * (1.0 + 0.5 * fine), max(hair * 0.96, brow * 0.85));
+    rough = mix(rough, 0.85, hair);
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-  g.setAttribute('work', new THREE.Float32BufferAttribute(work, 2))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  // Join the shading where the surface wraps round to itself.
-  const n = g.attributes.normal
-  for (let i = 0; i <= N; i++) {
-    const a = i * (M + 1), b = a + M
-    const v = new V(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize()
-    n.setXYZ(a, v.x, v.y, v.z)
-    n.setXYZ(b, v.x, v.y, v.z)
+  if (vLook.x > 0.5 && vLook.x < 1.5) {
+    float seam = smoothstep(0.35, 0.15, abs(q.y - hem.x - 1.6)) + smoothstep(hem.y - 3.4, hem.y - 3.1, q.y);
+    float stripe = smoothstep(0.9, 0.7, abs(q.x - 0.8)) * step(12.0, side);
+    tone = mix(vec3(0.030, 0.062, 0.050), vec3(0.018, 0.038, 0.031), clamp(seam, 0.0, 1.0));
+    tone = mix(tone, vec3(0.06, 0.40, 0.24), stripe);
+    rough = 0.88;
+  } else if (vLook.x > 1.5) {
+    float sole = 1.0 - smoothstep(hem.z + 1.9, hem.z + 2.1, q.y);
+    float sock = smoothstep(hem.z + 7.4, hem.z + 7.6, q.y);
+    float lace = smoothstep(0.1, 0.3, sin(q.x * 4.2)) * smoothstep(1.7, 1.4, abs(side - 19.3)) * smoothstep(5.0, 6.0, q.x) * (1.0 - smoothstep(12.5, 13.2, q.x)) * step(hem.z + 4.0, q.y);
+    tone = mix(vec3(0.045, 0.055, 0.052), vec3(0.72, 0.75, 0.73), max(max(sole, sock), lace));
+    rough = 0.8;
   }
-  return g
-}
+  diffuseColor.rgb = tone;
+  float glow = smoothstep(0.08, 0.6, vWork.x) * effort;
+  float help = smoothstep(0.1, 0.65, vWork.y) * (0.42 + 0.33 * effort);
+  float depth = 1.0 - 0.45 * smoothstep(0.02, 0.6, crease);
+  float cloth = step(0.5, vLook.x) * 0.25;
+  diffuseColor.rgb = mix(diffuseColor.rgb, helperColor * depth, help * (1.0 - cloth));
+  diffuseColor.rgb = mix(diffuseColor.rgb, activeColor * depth, glow * (1.0 - cloth));
+`
 
-export function createFigure(canvas, id) {
+export async function createFigure(canvas, id) {
+  const person = await loadBody()
   const def = POSES[id]
   const helpers = HELPERS[id] ?? []
-  // Every muscle is shaped into the body. Each entry is [name, bulge in cm, area].
-  // Areas run from 0 (outside the muscle) to 1 (its middle). `rest` keeps a limb neutral.
-  const paintWith = (base, muscles, rest = false) => (y, f, s) => {
-    let main = 0, helper = 0, relief = 0, belly = 0, edge = 0
-    for (const [name, bulge, area] of muscles) {
-      const amount = Math.min(1, Math.max(0, area(y, f, s)))
-      relief += bulge * amount
-      belly = Math.max(belly, amount)
-      edge = Math.max(edge, 4 * amount * (1 - amount) * Math.min(1, bulge))
-      if (!rest && def.muscles.includes(name)) main = Math.max(main, amount)
-      else if (!rest && helpers.includes(name)) helper = Math.max(helper, amount)
-    }
-    const skin = base(y, f, s)
-    const color = skin === SKIN ? skin.clone().lerp(MUSCLE, 0.38 * belly).lerp(SHADE, 0.32 * edge) : skin
-    return { color, main, helper: helper * (1 - main), relief }
-  }
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.shadowMap.enabled = true
+  renderer.toneMapping = THREE.NeutralToneMapping
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(24, 1, 10, 3000)
-  scene.add(new THREE.HemisphereLight('#ffffff', '#9fb3a8', 2.1))
-  const sun = new THREE.DirectionalLight('#ffffff', 2)
+  scene.add(new THREE.HemisphereLight('#ffffff', '#b9a99b', 1.7))
+  const sun = new THREE.DirectionalLight('#fff4e6', 2.7)
   sun.castShadow = true
-  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.mapSize.set(2048, 2048)
   Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 700 })
-  sun.shadow.bias = -0.0005
-  sun.shadow.normalBias = 1
+  sun.shadow.bias = -0.0006
+  sun.shadow.normalBias = 0.9
   scene.add(sun, sun.target)
+  // One soft light follows the camera, so no side is ever in the dark; another edges the body from behind.
+  const fill = new THREE.DirectionalLight('#ffffff', 0.9), edge = new THREE.DirectionalLight('#dcebff', 1.3)
+  scene.add(fill, fill.target, edge, edge.target)
 
-  // A soft light that follows the camera, so no side is ever in the dark.
-  const fill = new THREE.DirectionalLight('#ffffff', 1.1)
-  scene.add(fill, fill.target)
-
-  const body = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })
   // Working muscles brighten with effort, so it is blended while drawing.
   const effortNow = { value: 0.8 }
-  body.onBeforeCompile = (shader) => {
-    shader.uniforms.effort = effortNow
-    shader.uniforms.activeColor = { value: ACTIVE }
-    shader.uniforms.helperColor = { value: HELPER }
+  const eyeAt = person.joints.eyeR
+  const bodyMaterial = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })
+  bodyMaterial.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      effort: effortNow, activeColor: { value: ACTIVE }, helperColor: { value: HELPER }, eye: { value: new V(eyeAt[0], eyeAt[1], 0) },
+      hem: { value: new V(-13, 17.5, person.floor) }, lipY: { value: 6.6 },
+    })
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 work;\nvarying vec2 vWork;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWork = work;')
+      .replace('#include <common>', '#include <common>\nattribute vec2 work;\nattribute vec2 look;\nvarying vec2 vWork;\nvarying vec2 vLook;\nvarying vec3 vRest;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWork = work;\nvLook = vec2(look.x * 255.0, look.y);\nvRest = position;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float effort;\nuniform vec3 activeColor;\nuniform vec3 helperColor;\nvarying vec2 vWork;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, helperColor, smoothstep(0.1, 0.75, vWork.y) * (0.4 + 0.35 * effort));\ndiffuseColor.rgb = mix(diffuseColor.rgb, activeColor, smoothstep(0.08, 0.7, vWork.x) * effort);')
+      .replace('#include <common>', '#include <common>\nuniform float effort;\nuniform float lipY;\nuniform vec3 activeColor;\nuniform vec3 helperColor;\nuniform vec3 eye;\nuniform vec3 hem;\nvarying vec2 vWork;\nvarying vec2 vLook;\nvarying vec3 vRest;')
+      .replace('#include <color_fragment>', LOOK)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
   }
   const solid = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...more })
-  const add = (geometry, material = body) => {
+  const add = (geometry, material) => {
     const m = new THREE.Mesh(geometry, material)
     m.castShadow = m.receiveShadow = true
     m.matrixAutoUpdate = false
     scene.add(m)
     return m
   }
-  const ball = (r, color) => bodyPart(
-    [[-r, 0, 0, 0], ...[-0.92, -0.7, -0.38, 0, 0.38, 0.7, 0.92].map((k) => { const q = r * Math.sqrt(1 - k * k); return [k * r, q, q, q] }), [r, 0, 0, 0]], () => ({ color }))
 
-  const torso = add(bodyPart(
-    [[-13, 0, 0, 0], [-11, 9, 6, 7], [-6, 14.5, 9, 11.5], [1, 16.5, 9.5, 11.5], [9, 15, 9, 9], [18, 13.8, 8.8, 8.3], [28, 15.8, 10.5, 10], [37, 17.6, 12, 11.2], [45, 18, 10.2, 10.6], [50.5, 17.2, 7.6, 8.8], [54.5, 12, 6, 7], [58.5, 6.6, 4.6, 5.6], [61.5, 0, 0, 0]],
-    paintWith((y) => (y < 7 ? SHORTS : SKIN), [
-      // Chest: two slabs with a groove between them and a firm lower edge.
-      ['chest', 1.5, (y, f, s) => smooth(33, 36.5, y) * (1 - smooth(43, 49, y)) * smooth(0.12, 0.42, f) * smooth(0.02, 0.17, Math.abs(s))],
-      // Abs: two columns of blocks.
-      ['abs', 0.9, (y, f, s) => band(7, 32.5, y, 1) * smooth(0.8, 0.9, f) * smooth(0.02, 0.12, Math.abs(s)) * (0.35 + 0.65 * smooth(0, 1.3, Math.abs((((y - 7) % 6.4) + 6.4) % 6.4 - 3.2) < 1.9 ? 1.3 : 0))],
-      ['obliques', 0.8, (y, f, s) => band(9, 29, y, 2.5) * band(0.05, 0.72, f, 0.1) * smooth(0.5, 0.7, Math.abs(s)) * (0.72 + 0.28 * Math.cos((y + f * 9) * 1.5))],
-      // Back: wide lats, a diamond of upper back above them, two cords beside the spine.
-      ['back', 1.3, (y, f, s) => smooth(14, 24, y) * (1 - smooth(38, 43, y)) * smooth(0, 0.25, -f) * smooth(0.25, 0.45, Math.abs(s) + (y - 20) * 0.008)],
-      ['traps', 1, (y, f, s) => smooth(24, 37, y) * (1 - smooth(54, 58, y)) * smooth(0.35, 0.6, -f) * smooth(0.02, 0.1, Math.abs(s)) * (1 - smooth(0.1, 0.24, Math.abs(s) - 0.028 * (y - 26)))],
-      ['lowerBack', 0.9, (y, f, s) => band(8, 25, y, 2.5) * smooth(0.7, 0.88, -f) * smooth(0.03, 0.12, Math.abs(s)) * (1 - smooth(0.32, 0.48, Math.abs(s)))],
-      ['rearShoulders', 0.6, (y, f, s) => band(41, 49, y, 2) * smooth(0.1, 0.35, -f) * smooth(0.62, 0.82, Math.abs(s))],
-      ['glutes', 1.6, (y, f, s) => band(-9, 5, y, 3) * smooth(0.1, 0.45, -f) * smooth(0.03, 0.22, Math.abs(s))],
-    ]), 96, 96))
-  // Rounds (negative) or arches (positive) the back between the hips and shoulders.
-  const straight = torso.geometry.attributes.position.array.slice()
-  let bent = 0
-  const bendTorso = (amount) => {
-    if (amount === bent) return
-    bent = amount
-    const { position } = torso.geometry.attributes
-    for (let i = 0; i < straight.length; i += 3) {
-      const s = straight[i + 1] / LEN.torso, c = Math.min(1, Math.max(0, s))
-      position.array[i] = straight[i] + 4 * amount * (c * (1 - c) + (1 - 2 * c) * (s - c))
-    }
-    position.needsUpdate = true
+  // In a one-arm lift the other arm only supports, so its muscles stay neutral.
+  const idle = def.weight === 'right' ? 'L' : ''
+  const holding = (s) => solve(id, 0).arms[s].hold
+  const shapeOf = (s) => {
+    const hold = holding(s)
+    if (['flat', 'wall', 'sideWall'].includes(hold)) return 'flat'
+    if (['cup', 'spread', 'rest'].includes(hold)) return hold
+    if (def.weight === 'across' || def.weight === 'hip') return 'cup'
+    return def.weight ? 'grip' : hold === 'fist' && !def.hold ? 'rest' : 'fist'
   }
-  const neck = add(bodyPart([[-5, 0, 0, 0], [-4, 6, 5, 6], [2, 5.4, 5, 5.6], [10, 5.2, 4.8, 5.4], [13, 0, 0, 0]], () => ({ color: SKIN })))
-  const head = add(bodyPart(
-    [[-3, 0, 0, 0], [-2, 3, 6.5, 1], [1, 5.4, 8.6, 4], [5, 6.6, 9, 7.6], [10, 7.4, 9, 9.6], [15, 7.4, 8.8, 9.8], [19, 5.8, 6.6, 7.6], [21.2, 2.8, 3, 3.6], [22, 0, 0, 0]],
-    (y, f) => ({ color: y > 17 - 9 * smooth(0.3, -0.3, f) - 0.001 && (f < 0.35 || y > 16.5) ? HAIR : SKIN })))
-  const nose = add(ball(1.5, SKIN))
-  const ears = [add(ball(1.9, SKIN)), add(ball(1.9, SKIN))]
-
-  const limbs = {}
-  for (const s of ['R', 'L']) {
-    // In a one-arm lift the other arm only supports.
-    const rest = def.weight === 'right' && s === 'L'
-    const inner = (z) => (s === 'R' ? -z : z)
-    limbs[s] = {
-      upperArm: add(bodyPart(
-        [[-4.6, 0, 0, 0], [-3.6, 3.4, 3.4, 3.4], [0, 5.9, 5.9, 5.9], [5, 5.9, 5.7, 5.7], [12, 4.6, 5, 5.2], [19, 4.2, 4.7, 4.6], [26, 3.6, 3.6, 3.8], [31, 3, 3.2, 3.2], [33.5, 0, 0, 0]],
-        paintWith(() => SKIN, [
-          ['shoulders', 0.8, (y, f, z) => (1 - smooth(7 + 5 * smooth(0, 1, -inner(z)), 12 + 3 * smooth(0, 1, -inner(z)), y)) * smooth(-4.5, -0.5, y) * smooth(-0.55, -0.2, f)],
-          ['rearShoulders', 0.8, (y, f) => (1 - smooth(7, 12, y)) * smooth(-4.5, -0.5, y) * smooth(0.15, 0.5, -f)],
-          ['biceps', 1.1, (y, f) => band(11.5, 26, y, 3) * smooth(0.12, 0.6, f)],
-          ['triceps', 1, (y, f, z) => band(9, 25, y, 3) * smooth(0.05, 0.45, -f) * (0.7 + 0.3 * smooth(0.05, 0.25, Math.abs(z)))],
-        ], rest))),
-      forearm: add(bodyPart(
-        [[-3.5, 0, 0, 0], [-2, 3, 3, 3], [2, 3.8, 3.8, 3.6], [7, 4, 3.9, 3.7], [15, 3.3, 3.1, 3], [23, 2.6, 2.3, 2.3], [27, 2.4, 2.1, 2.1], [29, 0, 0, 0]],
-        paintWith(() => SKIN, [['forearms', 0.6, (y, f, z) => band(1, 15, y, 2.5) * (0.6 + 0.4 * smooth(0.15, 0.5, Math.abs(z)))]], rest))),
-      hand: add(bodyPart([[-2, 0, 0, 0], [-0.5, 2.6, 2, 2], [4, 4, 2.8, 2.8], [8, 4.2, 3.1, 3.1], [10.5, 3, 2.2, 2.2], [11.5, 0, 0, 0]], () => ({ color: SKIN }))),
-      palm: add(bodyPart([[-3, 0, 0, 0], [-1.5, 2.6, 1.8, 1.8], [4, 4.3, 1.5, 1.5], [10, 4.2, 1.1, 1.1], [16, 2.6, 0.8, 0.8], [17.5, 0, 0, 0]], () => ({ color: SKIN }))),
-      thigh: add(bodyPart(
-        [[-7, 0, 0, 0], [-5, 5.5, 5.5, 6], [0, 8.4, 8.2, 9], [8, 8.4, 8.6, 8.6], [18, 7.3, 8.1, 7.6], [30, 5.9, 6.4, 6], [39, 5.2, 5.6, 5], [44, 4.8, 5.2, 4.6], [47.5, 0, 0, 0]],
-        paintWith((y) => (y < 17 ? SHORTS : SKIN), [
-          // Three heads at the front, with teardrops above the knee.
-          ['quads', 1, (y, f, z) => band(4, 37, y, 3) * smooth(0.05, 0.4, f) * (0.62 + 0.38 * smooth(0.03, 0.16, Math.abs(Math.abs(z) - 0.42)))],
-          ['hamstrings', 0.9, (y, f, z) => band(6, 36, y, 3.5) * smooth(0.1, 0.45, -f) * (0.6 + 0.4 * smooth(0.02, 0.18, Math.abs(z)))],
-          ['innerThighs', 0.7, (y, f, z) => band(1, 25, y, 4) * smooth(0.6, 0.85, inner(z))],
-        ]), 64, 56)),
-      shin: add(bodyPart(
-        [[-5, 0, 0, 0], [-3, 4, 4, 3.6], [2, 4.7, 4.6, 4.5], [10, 4.7, 4, 6.2], [17, 4.4, 3.7, 6], [27, 3.5, 3.3, 4], [37, 2.9, 2.9, 3.1], [43, 3, 3, 3.2], [46, 0, 0, 0]],
-        paintWith(() => SKIN, [
-          ['calves', 1, (y, f, z) => smooth(2, 7, y) * (1 - smooth(18 + 3 * smooth(0, 0.6, inner(z)), 25, y)) * smooth(0.05, 0.4, -f) * (0.55 + 0.45 * smooth(0.02, 0.18, Math.abs(z)))],
-          ['shins', 0.4, (y, f, z) => band(5, 27, y, 4) * smooth(0.3, 0.7, f) * smooth(0, 0.3, -inner(z))],
-        ]))),
-      foot: add(bodyPart(
-        [[-7, 0, 0, 0], [-6, 3, 4.6, 3.2], [-2, 3.9, 6.6, 3.6], [3, 4, 5.8, 3.6], [9, 4.6, 3.2, 3.6], [15, 4.5, 1.6, 3.5], [19, 3, 0.6, 3.1], [21, 0, 0, 0]], () => ({ color: SHOE }))),
+  const rig = createRig(person, { R: shapeOf('R'), L: shapeOf('L') })
+  const skin = new THREE.BufferGeometry()
+  const count = person.count, work = new Uint8Array(count * 2)
+  const rank = person.muscles.map((name) => (def.muscles.includes(name) ? 1 : helpers.includes(name) ? 2 : 0))
+  for (let i = 0; i < count; i++) {
+    if (idle && person.position[i * 3 + 2] < -17) continue
+    for (const k of [0, 2]) {
+      const r = rank[person.muscle[i * 4 + k]]
+      if (r) work[i * 2 + r - 1] = Math.max(work[i * 2 + r - 1], person.muscle[i * 4 + k + 1])
     }
   }
+  const attribute = (name, array, size, normalized) => skin.setAttribute(name, new THREE.BufferAttribute(array, size, normalized))
+  attribute('position', person.position, 3)
+  attribute('normal', person.normal, 3)
+  attribute('skinIndex', person.skinIndex, 4)
+  attribute('skinWeight', person.skinWeight, 4, true)
+  attribute('look', person.look, 2, true)
+  attribute('work', work, 2, true)
+  skin.setIndex(new THREE.BufferAttribute(person.faces, 1))
+  const figure = new THREE.SkinnedMesh(skin, bodyMaterial)
+  figure.castShadow = figure.receiveShadow = true
+  figure.frustumCulled = false
+  figure.bindMode = THREE.DetachedBindMode
+  figure.bind(rig.skeleton, new Matrix4())
+  scene.add(figure)
+
+  const eyeball = new THREE.MeshStandardMaterial({ roughness: 0.18 })
+  eyeball.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEye;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEye = normalize(position);')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEye;')
+      .replace('#include <color_fragment>', 'float r = vEye.x > 0.0 ? length(vEye.yz) : 1.0;\ndiffuseColor.rgb = mix(vec3(0.01), mix(vec3(0.16, 0.075, 0.035), vec3(0.6, 0.56, 0.53), smoothstep(0.46, 0.53, r)), smoothstep(0.17, 0.21, r));')
+  }
+  const eyes = ['eyeR', 'eyeL'].map((name) => [rig.joints[name], add(new THREE.SphereGeometry(1.4, 28, 20), eyeball)])
 
   const iron = solid('#1d2a24', { metalness: 0.3, roughness: 0.45 })
   const steel = solid('#c3ccc7', { metalness: 0.7, roughness: 0.35 })
@@ -220,7 +172,7 @@ export function createFigure(canvas, id) {
     const plane = new THREE.PlaneGeometry(130, 190)
     if (def.wall.x) plane.rotateY(-Math.PI / 2)
     plane.translate(def.wall.x ?? 0, 95, def.wall.z ?? 0)
-    add(plane, solid('#d5ded9', { roughness: 0.95 })).castShadow = false
+    add(plane, new THREE.MeshLambertMaterial({ color: '#c9d2cc', emissive: '#c9d2cc', emissiveIntensity: 0.22 })).castShadow = false
   }
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.22 }))
   ground.position.y = -1.2
@@ -258,48 +210,16 @@ export function createFigure(canvas, id) {
   })
 
   const m = new Matrix4(), q = new Quaternion(), UP = new V(0, 1, 0)
-  // Point a part's length along `dir` with its front towards `front`.
-  // `thick` swells it without changing its length.
-  const place = (mesh, origin, dir, front, thick = 1) => {
-    const y = dir.clone().normalize()
-    const x = front.clone().addScaledVector(y, -front.dot(y))
-    if (x.lengthSq() < 1e-6) x.set(y.y, -y.x, 0)
-    x.normalize()
-    mesh.matrix.makeBasis(x.clone().multiplyScalar(thick), y, x.clone().cross(y).multiplyScalar(thick)).setPosition(origin)
-    mesh.matrixWorldNeedsUpdate = true
-  }
 
   return {
     // view: { yaw, pitch } in degrees and zoom; pulse 0 to 1 makes the red spots throb.
     draw(t, { yaw, pitch, zoom }, { breath = 0.5, effort = 0.8, pulse = 0, ...pose } = {}) {
       const p = solve(id, t, pose)
       effortNow.value = 0.95 * effort
-      bendTorso(p.bend)
-      place(torso, p.hip, p.up, p.front, 0.985 + 0.035 * breath)
-      place(neck, p.neck, p.head.up, p.front)
-      const h = p.head, side = h.front.clone().cross(h.up)
-      const onHead = (f, u, r) => h.base.clone().addScaledVector(h.front, f).addScaledVector(h.up, u).addScaledVector(side, r)
-      place(head, h.base, h.up, h.front)
-      place(nose, onHead(9.2, 8, 0), h.up, h.front)
-      ears.forEach((ear, i) => place(ear, onHead(-0.5, 9, i ? -7.2 : 7.2), h.up, h.front))
-      for (const s of ['R', 'L']) {
-        const a = p.arms[s], l = p.legs[s], g = limbs[s]
-        // Upper arms bunch up as the elbow bends.
-        const upper = a.elbow.clone().sub(a.shoulder), fore = a.wrist.clone().sub(a.elbow)
-        place(g.upperArm, a.shoulder, upper, a.front, 1 + 0.09 * soft(upper.angleTo(fore) / 2.4))
-        place(g.forearm, a.elbow, a.wrist.clone().sub(a.elbow), a.front)
-        g.hand.visible = !a.palm
-        g.palm.visible = !!a.palm
-        if (a.palm) place(g.palm, a.wrist.clone().addScaledVector(a.palm, -2.4), a.handDir, a.palm)
-        else place(g.hand, a.wrist, a.handDir, a.axis.clone().cross(a.handDir))
-        place(g.thigh, l.hip, l.knee.clone().sub(l.hip), l.front)
-        place(g.shin, l.knee, l.ankle.clone().sub(l.knee), l.shinFront)
-        // The top of the foot faces the shin, but a foot flat on the floor stays level.
-        const toe = l.toe.clone().normalize()
-        const flat = Math.abs(toe.y) < 0.01 && Math.abs(toe.x) > 0.5
-        const top = flat ? UP.clone() : l.knee.clone().sub(l.ankle)
-        top.addScaledVector(toe, -top.dot(toe)).normalize()
-        place(g.foot, l.ankle.clone().addScaledVector(top, -4.4), toe, top)
+      rig.pose(p, breath)
+      for (const [at, eye] of eyes) {
+        eye.matrix.copy(rig.bones.head.matrixWorld).multiply(m.makeTranslation(at))
+        eye.matrixWorldNeedsUpdate = true
       }
       for (const { spot, parts } of markers) {
         for (const mesh of parts) {
@@ -328,12 +248,15 @@ export function createFigure(canvas, id) {
       camera.lookAt(centre)
       fill.position.copy(camera.position)
       fill.target.position.copy(centre)
+      edge.position.set(2 * centre.x - camera.position.x, centre.y + 260, 2 * centre.z - camera.position.z)
+      edge.target.position.copy(centre)
       camera.updateProjectionMatrix()
       renderer.render(scene, camera)
     },
     dispose() {
       scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose() })
       sun.shadow.map?.dispose()
+      rig.skeleton.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
     },

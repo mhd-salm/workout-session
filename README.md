@@ -20,5 +20,6 @@ Then open http://localhost:5173.
 - `src/plan.js`: exercises, sets, reps and warm-ups
 - `src/forms.js`: technique tips
 - `src/poses.js`: 3D positions
+- `src/body.js`, `src/body.bin`: the 3D person, built by `tools/build-body.mjs` from the CC0 [MakeHuman](https://github.com/makehumancommunity/makehuman) body
 
 The exercises follow common technique but have not been reviewed by a trainer. Stop if something hurts.

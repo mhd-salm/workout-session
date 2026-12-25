@@ -32,8 +32,10 @@ export default function Demo({ id, name, avoid }) {
   Object.assign(live.current, { playing, wantWrong: wrong ? 1 : 0 })
 
   useEffect(() => {
-    let figure
-    try { figure = createFigure(canvas.current, id) } catch { setFailed(true); return }
+    let figure, closed = false
+    createFigure(canvas.current, id).then(
+      (made) => { if (closed) made.dispose(); else { figure = made; l.dirty = true } },
+      () => { if (!closed) setFailed(true) })
     const l = live.current, length = repLength(id)
     // Hanging dumbbells trail behind the hips.
     const drift = Math.sign((pose.b.hip?.[0] ?? 0) - (pose.a.hip?.[0] ?? 0))
@@ -46,7 +48,7 @@ export default function Demo({ id, name, avoid }) {
       frame = requestAnimationFrame(tick)
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      if (!onScreen) return
+      if (!onScreen || !figure) return
       const glide = (from, to, speed) => Math.abs(to - from) < 0.001 ? to : still ? to : from + (to - from) * (1 - Math.exp(-speed * dt))
 
       // Speed up and slow down gently instead of freezing.
@@ -88,7 +90,7 @@ export default function Demo({ id, name, avoid }) {
     frame = requestAnimationFrame(tick)
     const resize = new ResizeObserver(() => { l.dirty = true })
     resize.observe(canvas.current)
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); watch.disconnect(); figure.dispose() }
+    return () => { cancelAnimationFrame(frame); resize.disconnect(); watch.disconnect(); closed = true; figure?.dispose() }
   }, [id, pose, still])
 
   const move = (yaw, pitch = 0) => {

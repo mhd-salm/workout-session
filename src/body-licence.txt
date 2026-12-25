@@ -1,0 +1,3 @@
+body.bin is built by tools/build-body.mjs from the MakeHuman base mesh, rig and
+targets (github.com/makehumancommunity/makehuman), released under CC0 1.0
+Universal: https://creativecommons.org/publicdomain/zero/1.0/
