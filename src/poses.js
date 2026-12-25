@@ -16,10 +16,11 @@
 //     u, f   or the angle of the upper and lower part: [angle, outwards]
 //     toe    the angle the toes point, when the foot is off the floor
 //     arc    how far the path curves away from a straight line
+//     tuck   extra bend of the knee half way, so a swinging foot clears the floor
 //     blade  shoulder blade movement: [forwards, up]
 //     pole   the way the elbow or knee points
 //     roll   how far the palm turns up from facing the body, in degrees
-//     grip   how the hand is held: neutral (palms in), cross (palms down or away),
+//     grip   how the hand is held: neutral (palms in), cross (palms down or away), down (the same, but open),
 //            flat, wall, sideWall (resting on a surface), fist (empty)
 import { Vector3 as V } from 'three'
 import { soft } from './motion.js'
@@ -31,10 +32,10 @@ const LEGS = LEN.thigh + LEN.shin
 
 const stand = { hip: [0, 91.3], torso: 90, leg: { ball: [13, 11, 0, 8] } }
 const supine = { hip: [0, 11], torso: 180, leg: { ball: [51, 12, 0, 0] }, mat: true }
-const hang = { drop: [2, -52.5, 23], pole: [-1, 0, 0.2], grip: 'neutral' }
+const hang = { drop: [2, -51.5, 30.5], pole: [-1, 0, 0.2], grip: 'neutral' }
 const hinge = { hip: [-22, 80], torso: 28, head: 12, leg: { ball: [13, 12, 0, 8] } }
 
-const onHips = { rel: [4, 6, 17], pole: [-0.6, 0.2, 1], hand: 'front', grip: 'rest' }
+const onHips = { rel: [3, 7, 19.5], pole: [-0.6, 0.2, 1], hand: 'front', grip: 'rest' }
 
 export const POSES = {
   floorPress: { view: 35, weight: 'pair', muscles: ['chest', 'triceps', 'shoulders'],
@@ -58,12 +59,12 @@ export const POSES = {
 
   oneArmRow: { view: 15, weight: 'right', chair: [58, 1], muscles: ['back', 'biceps'],
     a: { hip: [0, 84], torso: 15, head: 14, legR: { ball: [-8, 12, 0, 5] }, legL: { ball: [24, 12, 0, 5] },
-      armL: { at: [52, 48.5, 18], pole: [-1, 0, 0.3], grip: 'flat' },
-      armR: { at: [47, 44, 18], pole: [-1, 0.7, 0.1], arc: [2, -3, 1], blade: [3, 0], grip: 'neutral' } },
-    b: { armR: { at: [20, 75, 20], blade: [-3, 0] } } },
+      armL: { at: [52, 49.4, 18], pole: [-1, 0, 0.3], grip: 'flat' },
+      armR: { at: [47, 44, 22], pole: [-1, 0.7, 0.1], arc: [2, -3, 3], blade: [3, 0], grip: 'neutral' } },
+    b: { armR: { at: [20, 75, 30], blade: [-3, 0] } } },
   bentRow: { view: 25, weight: 'pair', muscles: ['back', 'biceps'],
-    a: { ...hinge, arm: { at: [21, 50, 20], pole: [-1, 0.7, 0.2], arc: [2, -3, 1], blade: [2.5, 0], grip: 'neutral' } },
-    b: { arm: { at: [-4, 81, 23], blade: [-3, 0] } } },
+    a: { ...hinge, arm: { at: [25, 50, 26], pole: [-1, 0.7, 0.2], arc: [3, -3, 3], blade: [2.5, 0], grip: 'neutral' } },
+    b: { arm: { at: [-3, 81, 32], blade: [-3, 0] } } },
   pullover: { view: 15, weight: { shared: 'arm' }, muscles: ['back', 'chest'],
     a: { ...supine, arm: { u: [84, -8], f: [94, -25], blade: [0, 0], grip: 'cross' } },
     b: { arm: { u: [158, -8], f: [170, -25], blade: [0, 3] } } },
@@ -79,37 +80,37 @@ export const POSES = {
 
   gobletSquat: { view: 35, weight: { shared: 'torso', cup: true }, muscles: ['quads', 'glutes'],
     a: { ...stand, hip: [0, 90], leg: { ball: [13, 17, 0, 20], pole: [1, 0, 0.36] },
-      arm: { rel: [16, 37, 5], pole: [-0.1, -1, 0.5], hand: 'torso', grip: 'cross' } },
+      arm: { rel: [22, 37, 5], pole: [-0.1, -1, 0.5], hand: 'torso', grip: 'cross' } },
     b: { hip: [-22, 43], torso: 66 } },
   sumoSquat: { view: 60, weight: { shared: 'up', sides: true }, muscles: ['glutes', 'quads', 'innerThighs'],
     a: { hip: [0, 86], torso: 88, leg: { ball: [10, 40, 0, 40], pole: [0.77, 0, 0.64] },
       arm: { at: [17, 86, 5], pole: [-1, 0, 0.4], grip: 'cross' } },
     b: { hip: [-13, 50], torso: 74, arm: { at: [11, 46, 5] } } },
   rdl: { view: -25, weight: 'pair', muscles: ['hamstrings', 'glutes'],
-    a: { ...stand, arm: { drop: [11, -51, 17], pole: [-1, 0, 0.2], grip: 'cross' } },
-    b: { hip: [-28, 80], torso: 24, head: 6, arm: { drop: [1, -52, 17] } } },
+    a: { ...stand, arm: { drop: [21, -48.5, 18], pole: [-1, 0, 0.2], grip: 'cross' } },
+    b: { hip: [-28, 80], torso: 24, head: 6, arm: { drop: [6, -52, 18] } } },
   reverseLunge: { view: 20, weight: 'pair', muscles: ['quads', 'glutes'],
     a: { ...stand, arm: hang, legL: { ball: [13, 10, 0, 0] }, legR: { ball: [13, 10, 0, 0] } },
     b: { hip: [-38, 51], torso: 86, legR: { ball: [-80, 10, 60, 0] } }, step: 7,
     order: { legR: [0, 0.86] } },
   splitSquat: { view: 20, weight: 'pair', chair: [-88, -1], muscles: ['quads', 'glutes'],
     a: { hip: [-20, 83], torso: 82, arm: hang, legL: { ball: [13, 10, 0, 0] },
-      legR: { at: [-76, 51, 9], toe: -172, pole: [1, -0.6, 0] } },
+      legR: { at: [-68, 51.5, 9], toe: -174, pole: [1, -0.6, 0] } },
     b: { hip: [-36, 51], torso: 78 } },
   hipThrust: { view: 15, weight: 'hip', muscles: ['glutes', 'hamstrings'],
     a: { ...supine, head: 0, legL: { ball: [49, 9, 0, 0] }, legR: { u: [48, 0], f: [44, 0] },
-      arm: { rel: [15, 9, 15], pole: [-0.2, -0.2, 1], hand: [1, 0, -0.3], grip: 'fist' } },
+      arm: { rel: [20, 15, 17], pole: [-0.2, -0.2, 1], hand: [1, 0, -0.3], grip: 'fist' } },
     b: { hip: [-4.6, 31.7], torso: 205, head: -25, legR: { u: [24, 0], f: [22, 0] } } },
   calfRaise: { view: -50, weight: 'pair', muscles: ['calves'],
     a: { ...stand, arm: hang },
     b: { hip: [9.5, 100.6], leg: { ball: [13, 11, 45, 8] } } },
 
   plank: { view: 20, hold: true, muscles: ['abs', 'shoulders'],
-    a: { line: 34, lift: 70, mat: true, arm: { u: [-90, 0], f: [0, -10], grip: 'fist' } }, b: {} },
+    a: { line: 36, lift: 70, mat: true, arm: { u: [-90, 0], f: [0, -10], grip: 'fist' } }, b: {} },
   sidePlank: { view: 0, hold: true, muscles: ['obliques', 'abs'],
-    a: { side: true, line: 52, mat: true,
+    a: { side: true, line: 54.5, mat: true,
       armL: { dir: [[0, -1, 0], [0, 0, 1]], front: [0, 0, 1], grip: 'fist' },
-      armR: { rel: [5, 3, 16.5], pole: [0, 0.6, 1], grip: 'fist' } }, b: {} },
+      armR: { rel: [4, 6, 20], pole: [0, 0.6, 1], grip: 'fist' } }, b: {} },
   deadBug: { view: 20, alternate: true, muscles: ['abs'],
     a: { ...supine, arm: { u: [88, 0], f: [90, 0], grip: 'fist' }, leg: { u: [90, 0], f: [2, 0] } },
     b: { armR: { u: [165, 0], f: [168, 0] }, legL: { u: [12, 0], f: [8, 0] } } },
@@ -123,9 +124,9 @@ export const POSES = {
   bladeSqueeze: { view: -45, muscles: ['back', 'rearShoulders'],
     a: { ...stand, arm: { u: [-55, 8], f: [8, 2], blade: [3, 0], grip: 'fist' } }, b: { arm: { u: [-135, 18], f: [-8, 8], blade: [-4, -1] } } },
   wallPushUp: { view: -25, wall: { x: 73 }, muscles: ['chest', 'triceps'],
-    a: { line: 137.6, lift: 0, arm: { at: [69, 128, 23], pole: [-0.2, -1, 0.7], blade: [1.5, 0], grip: 'wall' } }, b: { line: 127.5, arm: { blade: [-2, 0] } } },
+    a: { line: 137.6, lift: 0, arm: { at: [68, 128, 23], pole: [-0.2, -1, 0.7], blade: [1.5, 0], grip: 'wall' } }, b: { line: 127.5, arm: { blade: [-2, 0] } } },
   catCow: { view: 15, muscles: ['back', 'abs'],
-    a: { hip: [0, 47], torso: 12, head: -35, bend: -8, mat: true, leg: { u: [-90, 0], f: [180, 0], toe: 188 },
+    a: { hip: [0, 48.8], torso: 12, head: -35, bend: -8, mat: true, leg: { u: [-90, 0], f: [180, 0], toe: 188 },
       arm: { at: [49, 4, 18], pole: [-1, 0, 0.2], blade: [3.5, 0], grip: 'flat' } },
     b: { head: 28, bend: 5, arm: { blade: [0.5, 0] } } },
   hipHinge: { view: -20, muscles: ['hamstrings', 'glutes'],
@@ -133,19 +134,19 @@ export const POSES = {
   hipCircles: { view: 40, loop: true, orbit: 8, muscles: ['glutes', 'obliques'],
     a: { ...stand, hip: [0, 88], leg: { ball: [13, 17, 0, 8] }, arm: onHips }, b: {} },
   legSwing: { view: 20, wall: { z: -48 }, muscles: ['hamstrings', 'glutes', 'quads'],
-    a: { ...stand, legL: { ball: [13, 10, 0, 0] }, legR: { u: [-115, 0], f: [-160, 0], toe: -70 }, armR: onHips,
+    a: { ...stand, legL: { ball: [13, 10, 0, 0] }, legR: { u: [-115, 0], f: [-160, 0], toe: -70, tuck: 24 }, armR: onHips,
       armL: { at: [6, 124, 44], pole: [-0.5, -1, 0.3], grip: 'sideWall' } },
     b: { legR: { u: [-42, 0], f: [-70, 0], toe: 15 } } },
   ankleRock: { view: 15, muscles: ['calves'],
     a: { hip: [-20, 84], torso: 88, arm: onHips, legR: { ball: [13, 10, 0, 0] }, legL: { ball: [-45, 10, 25, 0] } },
     b: { hip: [2, 78], torso: 86, legL: { ball: [-45, 10, 45, 0] } } },
   gluteBridge: { view: 15, muscles: ['glutes', 'hamstrings'],
-    a: { ...supine, head: 0, leg: { ball: [49, 11, 0, 0] }, arm: { u: [-8, 10], f: [-7, 6], grip: 'fist' } },
+    a: { ...supine, head: 0, leg: { ball: [49, 11, 0, 0] }, arm: { u: [-7, 12], f: [-1, 8], grip: 'down' } },
     b: { hip: [-4.6, 31.7], torso: 205, head: -25 } },
   easyFloorPress: { view: 35, weight: 'across', muscles: ['chest', 'triceps'],
     a: { ...supine, arm: { at: [-37, 33, 15], pole: [0.7, 0, 1], hand: [0, 1, 0], grip: 'fist' } }, b: { arm: { at: [-46, 62, 15] } } },
   easyRow: { view: 25, weight: 'across', muscles: ['back', 'biceps'],
-    a: { ...hinge, arm: { at: [21, 51, 15], pole: [-1, 0.7, 0.3], arc: [2, -3, 0], blade: [2, 0], grip: 'fist' } }, b: { arm: { at: [0, 79, 15], blade: [-3, 0] } } },
+    a: { ...hinge, arm: { at: [21, 51, 15], pole: [-1, 0.7, 0.3], arc: [2, -3, 0], blade: [2, 0], grip: 'fist' } }, b: { arm: { at: [12, 74, 15], blade: [-3, 0] } } },
   easySquat: { view: 35, muscles: ['quads', 'glutes'],
     a: { ...stand, hip: [0, 90], leg: { ball: [13, 17, 0, 20], pole: [1, 0, 0.36] }, arm: { u: [-75, 0], f: [-70, 0], grip: 'fist' } },
     b: { hip: [-22, 43], torso: 64, arm: { u: [4, 0], f: [6, 0] } } },
@@ -164,22 +165,22 @@ const rounded = { mark: ['back'] }
 export const MISTAKES = {
   floorPress: { mark: ['elbowR', 'elbowL'], a: { arm: { at: [-49, 30, 46], pole: [0, -0.3, 1] } }, b: { arm: { at: [-49, 64, 20], pole: [0, -0.3, 1] } } },
   squeezePress: { mark: ['handR', 'handL'], a: { arm: { at: [-39, 33, 25] } }, b: { arm: { at: [-46, 63, 24] } } },
-  pushUp: { mark: ['hips'], a: { sag: 12, head: -22, bend: 3 }, b: { sag: 4, head: -22, bend: 3 } },
+  pushUp: { mark: ['hips'], a: { sag: 12, head: -22, bend: 3 }, b: { line: 22, sag: 5, head: -22, bend: 3 } },
   closePushUp: { mark: ['elbowR', 'elbowL'], a: { arm: { pole: [-0.3, 0.3, 1] } }, b: { arm: { pole: [-0.3, 0.3, 1] } } },
   shoulderPress: { ...arched, a: { hip: [5, 91], torso: 98, bend: 4, arm: { at: [7, 146, 27] } }, b: { hip: [7, 90.8], torso: 106, bend: 6, arm: { at: [-6, 193, 19] } } },
   overheadExtension: { ...arched, a: { hip: [5, 91], torso: 99, bend: 4, arm: { u: [103, -8], f: [109, -25] } }, b: { hip: [7, 90.8], torso: 106, bend: 6, arm: { u: [107, -8], f: [224, -22] } } },
   oneArmRow: { mark: ['shoulderR', 'back'], a: { bend: -6 }, b: { bend: -7, armR: { at: [40, 79, 25], pole: [-0.6, 0.6, 0.6], blade: [-1, 6] } } },
-  bentRow: { ...rounded, a: { torso: 32, bend: -9, head: -14, arm: { at: [21, 55, 20] } }, b: { torso: 48, bend: -7, head: -10, arm: { at: [-8, 93, 23] } } },
+  bentRow: { ...rounded, a: { torso: 32, bend: -9, head: -14, arm: { at: [25, 55, 26] } }, b: { torso: 48, bend: -7, head: -10, arm: { at: [-8, 93, 32] } } },
   pullover: { ...arched, a: { bend: 2 }, b: { bend: 9 } },
   reverseFly: { mark: ['shoulderR', 'shoulderL'], a: {}, b: { torso: 50, arm: { blade: [0, 6] } } },
-  curl: { ...arched, a: { torso: 82, hip: [-3, 91] }, b: { hip: [7, 90.8], torso: 105, bend: 5, arm: { u: [-62, 5], f: [62, 8] } } },
-  hammerCurl: { ...arched, a: { torso: 82, hip: [-3, 91] }, b: { hip: [7, 90.8], torso: 105, bend: 5, arm: { u: [-62, 7], f: [62, 6] } } },
-  gobletSquat: { mark: ['kneeR', 'kneeL'], a: { leg: { pole: [1, 0, 0.1] } }, b: { torso: 50, bend: -6, leg: { ball: [13, 17, 22, 20], pole: [1, 0, -0.16] } } },
-  sumoSquat: { mark: ['kneeR', 'kneeL'], a: { leg: { pole: [1, 0, 0.3] } }, b: { torso: 52, bend: -5, leg: { pole: [1, 0, -0.05] }, arm: { at: [20, 40, 5] } } },
+  curl: { ...arched, a: { torso: 82, hip: [-3, 91], arm: { u: [-88, 12], f: [-82, 14] } }, b: { hip: [7, 90.8], torso: 105, bend: 5, arm: { u: [-62, 5], f: [62, 8] } } },
+  hammerCurl: { ...arched, a: { torso: 82, hip: [-3, 91], arm: { u: [-88, 12], f: [-82, 14] } }, b: { hip: [7, 90.8], torso: 105, bend: 5, arm: { u: [-62, 7], f: [62, 6] } } },
+  gobletSquat: { mark: ['kneeR', 'kneeL'], a: { leg: { pole: [1, 0, 0.1] } }, b: { torso: 50, bend: -6, leg: { ball: [13, 17, 22, 20], pole: [1, 0, -0.16] }, arm: { rel: [24, 46, 5] } } },
+  sumoSquat: { mark: ['kneeR', 'kneeL'], a: { leg: { pole: [1, 0, 0.3] } }, b: { torso: 52, bend: -5, leg: { pole: [1, 0, -0.05] }, arm: { at: [25, 44, 5] } } },
   rdl: { ...rounded, a: { bend: -3 }, b: { bend: -11, head: -20, torso: 20 } },
   reverseLunge: { mark: ['kneeL'], a: {}, b: { torso: 66, legL: { pole: [1, 0, -0.4] } } },
   splitSquat: { mark: ['kneeL'], a: { legL: { ball: [-14, 10, 0, 0] }, hip: [-30, 84] }, b: { legL: { ball: [-14, 10, 28, 0] }, hip: [-40, 54], torso: 68 } },
-  hipThrust: { ...arched, a: {}, b: { hip: [-6, 36], torso: 210.7, bend: 9, head: -30 } },
+  hipThrust: { ...arched, a: {}, b: { hip: [-5, 34], torso: 207.6, bend: 5, head: -46 } },
   calfRaise: { mark: ['kneeR', 'kneeL'], a: { hip: [-4, 86] }, b: { hip: [2, 87], leg: { ball: [13, 11, 16, 8] } } },
   plank: { mark: ['hips'], a: { sag: 11, head: -24, bend: 3 }, b: { sag: 11, head: -24, bend: 3 } },
   sidePlank: { mark: ['hips'], a: { sag: 17 }, b: { sag: 17 } },
@@ -266,6 +267,7 @@ export function solve(id, t, { mirrored = false, sway = [0, 0], swing = 0, wrong
   const bow = Math.sin(Math.PI * t)
   for (const part of ['armR', 'armL', 'legR', 'legL']) {
     const { arc, at } = k[part] ?? {}
+    if (k[part]?.tuck) k[part] = { ...k[part], f: [k[part].f[0] - k[part].tuck * bow, k[part].f[1]] }
     if (arc && at) k[part] = { ...k[part], at: at.map((x, i) => x + arc[i] * bow) }
   }
   if (mirrored) { [k.armR, k.armL] = [k.armL, k.armR]; [k.legR, k.legL] = [k.legL, k.legR] }
@@ -274,7 +276,7 @@ export function solve(id, t, { mirrored = false, sway = [0, 0], swing = 0, wrong
   if (k.line) {
     // Feet on the floor at x = 0 with ankles, hips and shoulders in one straight line.
     const lift = rad(k.lift ?? 0)
-    const ankle = k.side ? new V(0, 10, 0) : new V(...onBall(lift), 0)
+    const ankle = k.side ? new V(0, 13, 0) : new V(...onBall(lift), 0)
     const lean = Math.asin((k.line - ankle.y) / (LEGS + LEN.torso))
     const legs = lean - Math.asin(k.sag / LEGS)
     legLine = new V(Math.cos(legs), Math.sin(legs), 0)
@@ -329,7 +331,7 @@ export function solve(id, t, { mirrored = false, sway = [0, 0], swing = 0, wrong
     const handDir = arm.grip === 'flat' ? new V(1, 0, 0) : palm ? new V(0, 1, 0) : arm.hand === 'torso' ? up.clone() : arm.hand === 'front' ? front.clone().addScaledVector(up, -0.35).normalize() : arm.hand ? outward(arm.hand, side).normalize() : fore
     const z = new V(0, 0, 1)
     // The way the palm faces.
-    const face = palm ? palm.clone().negate() : arm.grip === 'cross' ? handDir.clone().cross(z).normalize()
+    const face = palm ? palm.clone().negate() : arm.grip === 'cross' || arm.grip === 'down' ? handDir.clone().cross(z).normalize()
       : perpendicular(new V(0, 0, -side), handDir)
     if (arm.roll) face.applyAxisAngle(handDir, -rad(arm.roll) * side)
     // The dumbbell's handle lies across the palm.
@@ -389,7 +391,7 @@ export function solve(id, t, { mirrored = false, sway = [0, 0], swing = 0, wrong
     // One dumbbell held level, a hand on each end.
     out.weights.push({ at: R.grip.clone().add(L.grip).multiplyScalar(0.5), axis: R.grip.clone().sub(L.grip).normalize() })
   }
-  if (w === 'hip') out.weights.push({ at: local([18, 3, 0]), axis: right })
+  if (w === 'hip') out.weights.push({ at: local([22 + Math.max(0, out.bend), 10, 0]), axis: right })
   if (w?.shared) {
     // Both hands cup the top end, so the dumbbell hangs from them.
     const hold = (a) => a.wrist.clone().addScaledVector(a.handDir, 7)

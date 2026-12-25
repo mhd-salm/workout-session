@@ -1,6 +1,6 @@
 // Draws the person from body.js, their equipment and the room with three.js.
 import * as THREE from 'three'
-import { createRig, loadBody } from './body'
+import { correction, createRig, loadBody } from './body'
 import { HELPERS, MISTAKES, POSES, solve } from './poses'
 
 const { Vector3: V, Color, Matrix4, Quaternion } = THREE
@@ -21,7 +21,6 @@ const LOOK = /* glsl */`
   float side = abs(q.z);
   if (vLook.x < 0.5 && h.y > -14.0) {
     float line = mix(-4.2, 5.3, smoothstep(-13.5, -2.5, h.x)) + 1.1 * smoothstep(3.5, 6.5, side) * smoothstep(-9.0, -3.0, h.x);
-    line -= 6.0 * smoothstep(5.8, 6.6, side) * smoothstep(-8.6, -7.8, h.x) * (1.0 - smoothstep(-5.6, -4.8, h.x));
     float ear = smoothstep(7.35, 7.7, side) * (1.0 - smoothstep(1.4, 2.4, h.y));
     float hair = smoothstep(line - 0.35, line + 0.35, h.y + 0.25 * fine) * (1.0 - ear);
     float brow = smoothstep(0.0, 0.3, 0.55 - abs(h.y - 1.8 - 0.35 * sin(clamp((side - 1.6) / 4.0, 0.0, 1.0) * 3.0) + 0.0)) * smoothstep(1.2, 1.7, side) * (1.0 - smoothstep(4.6, 5.4, side)) * step(-2.0, h.x);
@@ -49,12 +48,12 @@ const LOOK = /* glsl */`
   float glow = smoothstep(0.08, 0.6, vWork.x) * effort;
   float help = smoothstep(0.1, 0.65, vWork.y) * (0.42 + 0.33 * effort);
   float depth = 1.0 - 0.45 * smoothstep(0.02, 0.6, crease);
-  float cloth = step(0.5, vLook.x) * 0.25;
+  float cloth = step(0.5, vLook.x) * 0.5;
   diffuseColor.rgb = mix(diffuseColor.rgb, helperColor * depth, help * (1.0 - cloth));
   diffuseColor.rgb = mix(diffuseColor.rgb, activeColor * depth, glow * (1.0 - cloth));
 `
 
-export async function createFigure(canvas, id) {
+export async function createFigure(canvas, id, changed) {
   const person = await loadBody()
   const def = POSES[id]
   const helpers = HELPERS[id] ?? []
@@ -108,9 +107,9 @@ export async function createFigure(canvas, id) {
   const holding = (s) => solve(id, 0).arms[s].hold
   const shapeOf = (s) => {
     const hold = holding(s)
-    if (['flat', 'wall', 'sideWall'].includes(hold)) return 'flat'
+    if (['flat', 'wall', 'sideWall', 'down'].includes(hold)) return 'flat'
     if (['cup', 'spread', 'rest'].includes(hold)) return hold
-    if (def.weight === 'across' || def.weight === 'hip') return 'cup'
+    if (def.weight === 'across' || def.weight === 'hip') return 'press'
     return def.weight ? 'grip' : hold === 'fist' && !def.hold ? 'rest' : 'fist'
   }
   const rig = createRig(person, { R: shapeOf('R'), L: shapeOf('L') })
@@ -132,7 +131,40 @@ export async function createFigure(canvas, id) {
   attribute('look', person.look, 2, true)
   attribute('work', work, 2, true)
   skin.setIndex(new THREE.BufferAttribute(person.faces, 1))
+  // Skin corrections at a few moments of the movement, blended in between.
+  const steps = def.hold ? [0] : def.loop ? [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1] : [0, 0.25, 0.5, 0.75, 1]
+  const sets = (MISTAKES[id] ? [0, 1] : [0]).flatMap((wrong) => (def.alternate ? [false, true] : [false]).map((mirrored) => ({ wrong, mirrored })))
+  const blank = new Float32Array(count * 3)
+  for (const kind of ['position', 'normal']) skin.morphAttributes[kind] = sets.flatMap(() => steps.map(() => new THREE.BufferAttribute(blank, 3)))
+  let closed = false
+  const prepare = async (wrong) => {
+    const made = []
+    for (const [n, set] of sets.entries()) {
+      if (set.wrong !== wrong) continue
+      for (const [k, t] of steps.entries()) {
+        rig.pose(solve(id, t, set))
+        made.push([n * steps.length + k, correction(person, rig.bones)])
+        // Let the page breathe, so opening an exercise never freezes it.
+        await new Promise((done) => setTimeout(done))
+        if (closed) return
+      }
+    }
+    for (const [at, fix] of made) for (const kind of ['position', 'normal']) skin.morphAttributes[kind][at] = new THREE.BufferAttribute(fix[kind], 3)
+    // Sends the new offsets to the graphics card with the next picture.
+    skin.dispose()
+  }
+  await prepare(0)
+  // The mistake is prepared the first time it is shown.
+  let mistake
+  skin.morphTargetsRelative = true
   const figure = new THREE.SkinnedMesh(skin, bodyMaterial)
+  const blend = (t, wrong, mirrored) => {
+    const at = Math.min(1, Math.max(0, t)) * (steps.length - 1)
+    sets.forEach((set, i) => steps.forEach((_, k) => {
+      const share = !!mirrored === set.mirrored ? (set.wrong ? wrong : 1 - wrong) : 0
+      figure.morphTargetInfluences[i * steps.length + k] = share * (steps.length === 1 ? 1 : Math.max(0, 1 - Math.abs(at - k)))
+    }))
+  }
   figure.castShadow = figure.receiveShadow = true
   figure.frustumCulled = false
   figure.bindMode = THREE.DetachedBindMode
@@ -143,7 +175,7 @@ export async function createFigure(canvas, id) {
   eyeball.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEye;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEye = normalize(position);')
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEye;')
-      .replace('#include <color_fragment>', 'float r = vEye.x > 0.0 ? length(vEye.yz) : 1.0;\ndiffuseColor.rgb = mix(vec3(0.01), mix(vec3(0.16, 0.075, 0.035), vec3(0.6, 0.56, 0.53), smoothstep(0.46, 0.53, r)), smoothstep(0.17, 0.21, r));')
+      .replace('#include <color_fragment>', 'float r = vEye.x > 0.0 ? length(vEye.yz) : 1.0;\ndiffuseColor.rgb = mix(vec3(0.01), mix(vec3(0.075, 0.034, 0.018), vec3(0.5, 0.46, 0.43), smoothstep(0.50, 0.58, r)), smoothstep(0.2, 0.25, r));\ndiffuseColor.rgb *= 1.0 - 0.6 * smoothstep(0.05, 0.5, vEye.y);')
   }
   const eyes = ['eyeR', 'eyeL'].map((name) => [rig.joints[name], add(new THREE.SphereGeometry(1.4, 28, 20), eyeball)])
 
@@ -216,7 +248,9 @@ export async function createFigure(canvas, id) {
     draw(t, { yaw, pitch, zoom }, { breath = 0.5, effort = 0.8, pulse = 0, ...pose } = {}) {
       const p = solve(id, t, pose)
       effortNow.value = 0.95 * effort
+      if (pose.wrong > 0) mistake ??= prepare(1).then(() => { if (!closed) changed?.() })
       rig.pose(p, breath)
+      blend(t, pose.wrong ?? 0, pose.mirrored)
       for (const [at, eye] of eyes) {
         eye.matrix.copy(rig.bones.head.matrixWorld).multiply(m.makeTranslation(at))
         eye.matrixWorldNeedsUpdate = true
@@ -253,7 +287,10 @@ export async function createFigure(canvas, id) {
       camera.updateProjectionMatrix()
       renderer.render(scene, camera)
     },
+    // Resolves when the mistake's skin is ready too.
+    ready: () => (mistake ??= prepare(1).then(() => { if (!closed) changed?.() })),
     dispose() {
+      closed = true
       scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose() })
       sun.shadow.map?.dispose()
       rig.skeleton.dispose()

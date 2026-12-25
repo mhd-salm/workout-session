@@ -133,7 +133,7 @@ function muscles(i) {
     const y = (p[1] - HIPY) / UP, half = Math.min(19, widths[Math.round(y / 2) + 20] ?? 17)
     const s = Math.min(1, Math.abs(p[2]) / half), f = Math.sign(n[0]) * Math.sqrt(1 - s * s), face = n[0]
     put('chest', tw * smooth(29.5, 32.5, y + 1.5 * s) * (1 - smooth(45, 49, y)) * smooth(0.05, 0.4, face + 0.2 * (1 - s)) * smooth(0.01, 0.06, s), 0.8)
-    put('abs', tw * band(8, 30, y, 1.5) * smooth(0.25, 0.55, face) * (1 - smooth(6.6, 8.2, Math.abs(p[2]))) * smooth(0.1, 0.5, Math.abs(p[2])), 0.95, y > 11 ? smooth(0.1, 1.3, Math.abs(((y - 11.3 + 63) % 6.3) - 0) < 3.15 ? (y - 11.3 + 63) % 6.3 : 6.3 - ((y - 11.3 + 63) % 6.3)) * smooth(0.1, 1.2, Math.abs(p[2])) : 0.6)
+    put('abs', tw * smooth(6, 10, y) * (1 - smooth(27, 32, y + 0.07 * p[2] ** 2)) * smooth(0.25, 0.55, face) * (1 - smooth(3.6, 6.4, Math.abs(p[2]) - 0.11 * y)) * smooth(0.1, 0.5, Math.abs(p[2])), 0.95, y > 11 ? smooth(0.1, 1.3, Math.abs(((y - 11.3 + 63) % 6.3) - 0) < 3.15 ? (y - 11.3 + 63) % 6.3 : 6.3 - ((y - 11.3 + 63) % 6.3)) * smooth(0.1, 1.2, Math.abs(p[2])) : 0.6)
     put('obliques', tw * band(9.5, 29, y, 2.5) * smooth(-0.35, 0, face) * smooth(7.6, 9.2, Math.abs(p[2])), 0.6, 0.6 + 0.4 * Math.cos((y + 9 * n[0]) * 1.3))
     put('back', tw * smooth(12, 21, y - 6 * (s - 0.5)) * (1 - smooth(36, 42, y)) * smooth(-0.12, 0.15, -face) * smooth(0.12, 0.3, s + (y - 22) * 0.012), 0.9)
     put('traps', tw * smooth(24, 34, y) * (1 - smooth(56, 62, y)) * smooth(-0.15, 0.2, -face + 0.02 * (y - 44)) * (1 - smooth(-0.6, 1.2, Math.abs(p[2]) - 1.5 - 0.42 * (y - 26))), 0.7, smooth(0.1, 1.2, Math.abs(p[2])))
@@ -145,21 +145,25 @@ function muscles(i) {
   {
     const u = unit(sub(at['elbow' + S], at['shoulder' + S])), crease = perp(sub(at['wrist' + S], at['elbow' + S]), u)
     const [y, , , r] = around(p, at['shoulder' + S], at['elbow' + S], crease, 29)
-    const by = (d) => dot(n, d), cap = smooth(-5.5, -2, y) * smooth(0.15, 0.5, arm + (w['clav' + S] ?? 0) + (w['sho' + S] ?? 0)) * (r < 13 ? 1 : 0) * smooth(0.12, 0.45, by(perp(lateral, u)) + 0.5 * Math.abs(n[0]) - 0.05 * Math.max(0, 1 - arm) * 6)
-    const v = 1 - smooth(10, 14.5, y + 4 * Math.abs(n[0]))
+    const by = (d) => dot(n, d), cap = smooth(-5.5, -2, y) * smooth(0.45, 0.85, arm + (w['sho' + S] ?? 0)) * (r < 13 ? 1 : 0) * smooth(0.12, 0.45, by(perp(lateral, u)) + 0.5 * Math.abs(n[0]) - 0.05 * Math.max(0, 1 - arm) * 6)
+    const v = 1 - smooth(7, 13.5, y + 6 * Math.abs(n[0]) ** 1.5)
     put('shoulders', cap * v * smooth(-0.55, -0.25, n[0]), 0.7)
     put('rearShoulders', cap * v * smooth(0.25, 0.55, -n[0]))
     if (arm > 0.2) {
       const q = around(p, at['shoulder' + S], at['elbow' + S], crease, 29), a = smooth(0.4, 0.8, arm)
-      put('biceps', a * band(9.5, 26.5, y, 2.5) * smooth(0.02, 0.35, q[1]), 1)
-      put('triceps', a * band(7.5, 25.5, y, 3) * smooth(0.02, 0.35, -q[1]), 1, 0.7 + 0.3 * smooth(0.05, 0.3, Math.abs(q[2])))
+      {
+        // Spindle shapes: narrow at both ends, widest in the middle.
+        const mid = Math.max(0, 1 - ((y - 18) / 10.5) ** 2), far = Math.max(0, 1 - ((y - 15) / 12.5) ** 2)
+        put('biceps', a * smooth(0, 0.3, mid) * smooth(0, 0.3, q[1] - 0.95 + 0.95 * Math.sqrt(mid)), 1)
+        put('triceps', a * smooth(0, 0.3, far) * smooth(0, 0.3, -q[1] - 0.95 + 0.98 * Math.sqrt(far)), 1, 0.7 + 0.3 * smooth(0.05, 0.3, Math.abs(q[2])))
+      }
     }
-    if (fo > 0.3) put('forearms', smooth(0.4, 0.8, fo) * band(1.5, 17, around(p, at['elbow' + S], at['wrist' + S], crease, 25)[0], 3))
+    if (fo > 0.3) put('forearms', smooth(0.5, 1, fo) * (1 - smooth(10, 19, around(p, at['elbow' + S], at['wrist' + S], crease, 25)[0])))
   }
   if (leg > 0.2) {
     const [y, f, z] = around(p, at['hip' + S], at['knee' + S], [1, 0, 0], 42), a = smooth(0.3, 0.7, leg)
-    put('quads', a * band(4, 38.5, y, 3) * smooth(-0.05, 0.3, f + 0.25 * z * out), 1, 0.45 + 0.55 * smooth(0.02, 0.2, Math.abs(Math.abs(z) - 0.4)))
-    put('hamstrings', a * band(10, 38, y, 3.5) * smooth(0.05, 0.4, -f), 0.8, 0.5 + 0.5 * smooth(0.02, 0.22, Math.abs(z)))
+    put('quads', a * smooth(1, 9, y) * (1 - smooth(33, 40, y + 4 * Math.abs(z))) * smooth(-0.05, 0.35, f + 0.25 * z * out), 1, 0.45 + 0.55 * smooth(0.02, 0.2, Math.abs(Math.abs(z) - 0.4)))
+    put('hamstrings', a * smooth(7, 14, y) * (1 - smooth(32, 41, y - 4 * Math.abs(z))) * smooth(0.05, 0.4, -f), 0.8, 0.5 + 0.5 * smooth(0.02, 0.22, Math.abs(z)))
     put('innerThighs', a * band(4, 27, y, 4) * smooth(0.5, 0.8, -z * out))
   }
   if (low > 0.3) {

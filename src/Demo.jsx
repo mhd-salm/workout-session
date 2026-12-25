@@ -33,7 +33,7 @@ export default function Demo({ id, name, avoid }) {
 
   useEffect(() => {
     let figure, closed = false
-    createFigure(canvas.current, id).then(
+    createFigure(canvas.current, id, () => { l.dirty = true }).then(
       (made) => { if (closed) made.dispose(); else { figure = made; l.dirty = true } },
       () => { if (!closed) setFailed(true) })
     const l = live.current, length = repLength(id)
