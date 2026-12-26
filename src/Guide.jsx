@@ -1,8 +1,8 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { FEELS, aimFor } from './adapt'
 import { FORMS } from './forms'
-import { heavier, lighter, loadText } from './plan'
-import { beep, unlockSound } from './sound'
+import { loadText } from './plan'
+import { beep, speak, unlockSound } from './sound'
 import { advice } from './stats'
 import { countDone, lastTime } from './store'
 import Rate from './Rate'
@@ -39,11 +39,12 @@ function Count({ end, label, ticks, onEnd }) {
 }
 
 // A timed hold: get ready, hold, then the other side when there is one.
-function Hold({ seconds, sides, onDone, onStop }) {
+function Hold({ seconds, sides, onDone, onStop, say }) {
   const parts = sides ? [['Get ready', READY], ['Hold, first side', seconds], ['Switch sides', READY], ['Hold, second side', seconds]] : [['Get ready', READY], ['Go', seconds]]
   const [at, setAt] = useState(0)
   const [end, setEnd] = useState(() => Date.now() + parts[0][1] * 1000)
   const next = () => { if (at + 1 === parts.length) return onDone(); setEnd(Date.now() + parts[at + 1][1] * 1000); setAt(at + 1) }
+  useEffect(() => { say?.(parts[at][0].replace(', first side', '').replace(', second side', '')) }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
   return <><Count key={at} end={end} label={parts[at][0]} ticks={at % 2 === 1} onEnd={next} /><button className="plain" onClick={onStop}>Stop</button></>
 }
 
@@ -57,17 +58,19 @@ function useAwake() {
   }, [])
 }
 
-function Warm({ steps, onDone }) {
+// The warm-up before a workout or, with `cool`, the stretches after it.
+function Warm({ steps, onDone, cool, say }) {
   const [at, setAt] = useState(0)
   const [holding, setHolding] = useState(false)
-  const step = steps[at], timed = step.amount.endsWith(' sec')
+  const step = steps[at], timed = step.amount.includes(' sec')
+  useEffect(() => { say(`${step.name}. ${step.amount.replace(' sec', ' seconds')}`) }, [step.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const next = () => { setHolding(false); if (at + 1 === steps.length) onDone(); else setAt(at + 1) }
   return (
     <>
-      <header><p>Warm-up, {at + 1} of {steps.length}</p><h2>{step.name}</h2></header>
+      <header><p>{cool ? 'Cool-down' : 'Warm-up'}, {at + 1} of {steps.length}</p><h2>{step.name}</h2></header>
       <Figure key={step.id} id={step.id} name={step.name} />
       <div className="guide-foot">
-        {holding ? <Hold key={at} seconds={parseInt(step.amount)} onDone={next} onStop={() => setHolding(false)} /> : (
+        {holding ? <Hold key={at} say={say} seconds={parseInt(step.amount)} sides={step.sides} onDone={next} onStop={() => setHolding(false)} /> : (
           <>
             <p className="big">{step.amount}</p>
             <p>{step.tip}</p>
@@ -75,7 +78,7 @@ function Warm({ steps, onDone }) {
             <div className="row">
               {at > 0 && <button className="plain" onClick={() => setAt(at - 1)}>Back</button>}
               {timed && <button className="plain" onClick={next}>Skip this</button>}
-              <button className="plain" onClick={onDone}>Skip warm-up</button>
+              <button className="plain" onClick={onDone}>{cool ? 'Finish stretching' : 'Skip warm-up'}</button>
             </div>
           </>
         )}
@@ -84,12 +87,12 @@ function Warm({ steps, onDone }) {
   )
 }
 
-function Work({ ex, index, last, log, setKg, addSet, skip, swapper, offer }) {
+function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer }) {
   const suggested = aimFor(ex, index)
   const [value, setValue] = useState(suggested)
   const [holding, setHolding] = useState(false)
   const timed = ex.unit === 'sec', unit = timed ? 'sec' : 'reps', by = timed ? 5 : 1, tip = advice(ex, last), form = FORMS[ex.figure]
-  if (holding) return <Hold seconds={value} sides={ex.side} onDone={() => log(value)} onStop={() => setHolding(false)} />
+  if (holding) return <Hold say={say} seconds={value} sides={ex.side} onDone={() => log(value)} onStop={() => setHolding(false)} />
   return (
     <>
       {index === 0 && tip && (
@@ -114,9 +117,9 @@ function Work({ ex, index, last, log, setKg, addSet, skip, swapper, offer }) {
         {form && <dl className="form">{['Set up', 'Move', 'Avoid'].map((label, i) => <div key={label}><dt>{label}</dt><dd>{form[i]}</dd></div>)}</dl>}
         {ex.load !== 'body' && (
           <div className="stepper">
-            <button aria-label="Less weight" disabled={!lighter(ex.kg)} onClick={() => setKg(ex.id, lighter(ex.kg))}>−</button>
+            <button aria-label="Less weight" disabled={!ex.down} onClick={() => setKg(ex.id, ex.down)}>−</button>
             <output><b>{ex.kg}</b> kg{ex.load === 'pair' ? ' each' : ''}</output>
-            <button aria-label="More weight" disabled={!heavier(ex.kg)} onClick={() => setKg(ex.id, heavier(ex.kg))}>+</button>
+            <button aria-label="More weight" disabled={!ex.up} onClick={() => setKg(ex.id, ex.up)}>+</button>
           </div>
         )}
         {swapper}
@@ -127,13 +130,14 @@ function Work({ ex, index, last, log, setKg, addSet, skip, swapper, offer }) {
 }
 
 // The whole workout, one step at a time. Everything is saved as it happens, so it can be left and continued.
-export default function Guide({ workout, session, sessions, dayKey, lib, actions, onClose }) {
-  const { setReps, setKg, setFeel, setRate, addSet, swap, warmedUp } = actions
+export default function Guide({ workout, session, past, dayKey, lib, voice, actions, onClose }) {
+  const { setReps, setKg, setFeel, setRate, addSet, swap, warmedUp, cooled, setVoice } = actions, say = (text) => { if (voice) speak(text) }
   const box = useRef(null), close = useRef(onClose)
   close.current = onClose
   const doneOf = (ex) => countDone(session?.sets[ex.id])
   const [warm, setWarm] = useState(() => !session?.warmedUp && !workout.exercises.some((ex) => doneOf(ex) > 0))
   const [rest, setRest] = useState(null) // { end, after }, where after is an exercise just finished
+  const [cooling, setCooling] = useState(false)
   const [skipped, setSkipped] = useState([])
   const [began] = useState(Date.now)
   useAwake()
@@ -157,6 +161,11 @@ export default function Guide({ workout, session, sessions, dayKey, lib, actions
     setRest(more ? { end: Date.now() + ex.rest * 1000, after: last ? ex : null } : { end: 0, after: ex })
   }
   const after = rest?.after
+  // What the voice says, once each time it changes. The steps of a warm-up or a hold say their own.
+  const line = warm || cooling ? '' : !ex ? 'Workout done. Good work.' : rest ? (after ? `Rest. Next, ${ex.name}.` : 'Rest.')
+    : `${index === 0 ? `${ex.name}. ` : ''}${ex.sets > 1 && index === ex.sets - 1 ? 'Last set.' : `Set ${index + 1} of ${ex.sets}.`} ${aimFor(ex, index)} ${ex.unit === 'sec' ? 'seconds' : 'reps'}${ex.side ? ' each side' : ''}.`
+  useEffect(() => { if (voice && line) speak(line) }, [voice, line])
+  useEffect(() => () => speak(''), [])
   const feel = after && (
     <div className="feel" role="group" aria-label={`How did ${after.name} feel?`}>
       <span>How did {after.name.toLowerCase()} feel?</span>
@@ -169,15 +178,17 @@ export default function Guide({ workout, session, sessions, dayKey, lib, actions
       <div className="guide-top">
         <progress max={total || 1} value={done} aria-label="Sets done" />
         <span>{done}/{total}</span>
+        <button className="voice" aria-pressed={voice} onClick={() => { if (voice) speak(''); else speak('Voice on'); setVoice(!voice) }}>Voice {voice ? 'on' : 'off'}</button>
         <button aria-label="Leave the guided workout" onClick={onClose}>✕</button>
       </div>
-      {warm ? <Warm steps={workout.warmup} onDone={() => { warmedUp(true); setWarm(false) }} /> : !ex ? (
+      {cooling ? <Warm key="cool" cool say={say} steps={workout.cool} onDone={() => { cooled(); setCooling(false) }} /> : warm ? <Warm say={say} steps={workout.warmup} onDone={() => { warmedUp(true); setWarm(false) }} /> : !ex ? (
         <div className="guide-end">
           <h2>{done === total ? 'Workout done' : 'That is it for today'}</h2>
           <p>{done} {done === 1 ? 'set' : 'sets'} logged, {Math.max(1, Math.round((Date.now() - began) / 60000))} min in this session.</p>
           {feel}
-          {done > 0 && <Rate workout={workout} session={session} sessions={sessions} lib={lib} setRate={setRate} />}
+          {done > 0 && <Rate workout={workout} session={session} past={past} lib={lib} setRate={setRate} />}
           {skipped.length > 0 && done < total && <button className="plain" onClick={() => setSkipped([])}>Go back to what I skipped</button>}
+          {done > 0 && (session?.cooled ? <p>✓ Stretches done</p> : <button className="plain" onClick={() => { unlockSound(); setCooling(true) }}>Stretch for a few minutes</button>)}
           <button className="log" onClick={onClose}>Finish</button>
         </div>
       ) : (
@@ -199,7 +210,7 @@ export default function Guide({ workout, session, sessions, dayKey, lib, actions
                 </div>
               </>
             ) : (
-              <Work key={`${ex.id}-${index}-${ex.kg}`} ex={ex} index={index} last={lastTime(sessions, ex.id, dayKey)} log={log} setKg={setKg} addSet={addSet}
+              <Work say={say} key={`${ex.id}-${index}-${ex.kg}`} ex={ex} index={index} last={lastTime(past.sessions, ex.id, dayKey)} log={log} setKg={setKg} addSet={addSet}
                 skip={() => setSkipped([...skipped, ex.slot])}
                 offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} swap={swap} />}
                 swapper={<Swap key={ex.id} ex={ex} lib={lib} taken={workout.taken} swap={swap} />} />

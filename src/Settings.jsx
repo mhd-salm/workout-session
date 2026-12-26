@@ -32,7 +32,11 @@ export default function Settings({ data, setData, lib }) {
     return { sessions: { ...d.sessions, [key]: { ...s, kg, at: Date.now() } } }
   }
   const weighted = lib.exercises.filter((ex) => ex.load !== 'body')
-  const pick = (kg) => set((d) => ({ dumbbell: kg, kg: {}, ...today(d, weighted.map((ex) => ex.id)) }))
+  const pick = (kg) => set((d) => ({ dumbbell: kg, kg: {}, ...(d.owned.length && !d.owned.includes(kg) && { owned: [...d.owned, kg].sort((a, b) => a - b) }), ...today(d, weighted.map((ex) => ex.id)) }))
+  const own = (kg) => set((d) => {
+    const owned = d.owned.includes(kg) ? d.owned.filter((x) => x !== kg) : [...d.owned, kg].sort((a, b) => a - b)
+    return { owned }
+  })
   const pickOne = (id, kg) => set((d) => ({ kg: { ...d.kg, [id]: kg }, ...today(d, [id]) }))
   // Today switches too, unless some of it is already logged.
   const equip = (equipment) => set((d) => {
@@ -67,6 +71,15 @@ export default function Settings({ data, setData, lib }) {
           <p><b>Too heavy?</b> If you can't do the lowest number of reps with good form, pick a lighter weight.</p>
         </section>}
 
+        {!bare && <section className="panel">
+          <h2>Dumbbells you own</h2>
+          <p>Tap every weight you have. The app then only suggests those{data.owned.length ? '' : '. Until you pick some, it may suggest any weight'}.</p>
+          <div className="presets" role="group" aria-label="Dumbbells you own">
+            {PRESETS.map((kg) => <button key={kg} aria-pressed={data.owned.includes(kg)} aria-label={`I own ${kg} kilograms`} onClick={() => own(kg)}>{kg}</button>)}
+          </div>
+          {data.owned.length > 0 && !data.owned.includes(data.dumbbell) && <p className="harder now">Your plan uses {data.dumbbell} kg, which is not one of these. Pick your usual weight above.</p>}
+        </section>}
+
         <Install />
 
         {!bare && <section className="panel">
@@ -77,7 +90,7 @@ export default function Settings({ data, setData, lib }) {
               <li key={ex.id}>
                 <div><b>{ex.name}</b><span>{target(ex)}</span></div>
                 <select aria-label={`Weight for ${ex.name}`} value={ex.kg} onChange={(e) => pickOne(ex.id, +e.target.value)}>
-                  {[...new Set([...PRESETS, ex.kg])].sort((a, b) => a - b).map((kg) => <option key={kg} value={kg}>{loadText({ ...ex, kg })}</option>)}
+                  {[...new Set([...(data.owned.length ? data.owned : PRESETS), ex.kg])].sort((a, b) => a - b).map((kg) => <option key={kg} value={kg}>{loadText({ ...ex, kg })}</option>)}
                 </select>
               </li>
             ))}

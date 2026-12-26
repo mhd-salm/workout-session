@@ -243,6 +243,21 @@ export const POSES = {
     a: { hip: [0, 80, 0], torso: 88, leg: { ball: [13, 52, 0, 10], pole: [1, 0, 0.25] }, arm: { u: [-60, 2], f: [40, -34], grip: 'fist' } },
     b: { hip: [-13, 51, -28], torso: 62, arm: { u: [-34, 2], f: [44, -34] } } },
 
+  // Stretches
+  chestStretch: { view: 150, hold: true, a: { ...stand, bend: 4, arm: { at: [-24, 97, 5], pole: [-0.4, 0, 1], grip: 'fist' } }, b: {} },
+  crossArm: { view: 40, hold: true,
+    a: { ...stand, armR: { at: [33, 139, -20], pole: [1, -0.3, 0.4], grip: 'fist' }, armL: { at: [29, 121, -2], hand: [0, 1, 0], pole: [0, -1, 0.5], grip: 'fist' } }, b: {} },
+  childPose: { view: 20, hold: true,
+    a: { hip: [0, 23], torso: -6, head: -4, bend: -5, mat: true, leg: { u: [-23, 24], f: [180, -20], toe: 188 }, arm: { at: [92, 4, 20], pole: [-0.4, 1, 0.5], grip: 'flat' } }, b: {} },
+  calfStretch: { view: -25, hold: true, wall: { x: 52 },
+    a: { hip: [-14, 78.5], torso: 80, legR: { ball: [13, 10, 0, 0] }, legL: { ball: [-45, 10, 0, 0] }, arm: { at: [47, 128, 20], pole: [-0.2, -1, 0.5], grip: 'wall' } }, b: {} },
+  hipFlexor: { view: 20, hold: true,
+    a: { hip: [6, 47.5], torso: 92, arm: onHips, mat: true, legL: { ball: [50, 10, 0, 0] }, legR: { u: [-102, 0], f: [180, 0], toe: 188 } }, b: {} },
+  toeReach: { view: 20, hold: true,
+    a: { hip: [0, 11], torso: 52, bend: -8, head: 10, mat: true, leg: { u: [-3, 4], f: [-1, 0], toe: 82 }, arm: { at: [65, 19, 12], pole: [0, 0.4, 1], grip: 'down' } }, b: {} },
+  kneeHug: { view: 20, hold: true,
+    a: { ...supine, leg: { u: [132, 5], f: [20, 0] }, arm: { at: [-15, 54, 19], pole: [0.2, 0, 1], hand: [0.4, 0.5, -1], grip: 'fist' } }, b: {} },
+
   // Stands still for the weekly body map.
   bodyMap: { view: 60, hold: true, a: { ...stand, arm: { u: [-88, 16], f: [-84, 16], grip: 'fist' } }, b: {} },
 }

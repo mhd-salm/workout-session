@@ -54,6 +54,18 @@ const SWAPS = {
   birdDog: [['gluteBridge'], ['superman', 'plankReach'], ['deadBug', 'gluteBridge']],
   superman: [['birdDog'], ['snowAngel', 'proneRow'], ['birdDog', 'gluteBridge']],
 }
+// Which moves load a joint the most. A sore one sets these aside. A rule of thumb, not a diagnosis.
+const LOADS = {
+  shoulder: ['Shoulder', ['shoulderPress', 'pikePushUp', 'pushUp', 'widePushUp', 'closePushUp', 'overheadExtension', 'pullover', 'snowAngel', 'plankReach', 'mountainClimber', 'sidePlank', 'longCrunch']],
+  elbow: ['Elbow or wrist', ['pushUp', 'widePushUp', 'closePushUp', 'pikePushUp', 'kneePushUp', 'overheadExtension', 'curl', 'handCurl', 'plankReach', 'mountainClimber', 'birdDog']],
+  back: ['Lower back', ['rdl', 'bentRow', 'oneLegHinge', 'superman', 'reverseFly', 'gobletSquat', 'frontSquat', 'sumoSquat', 'crunch', 'weightCrunch', 'longCrunch', 'reverseCrunch']],
+  hip: ['Hip', ['sideLunge', 'sumoSquat', 'splitSquat', 'bodySplit', 'reverseLunge', 'bodyLunge', 'mountainClimber']],
+  knee: ['Knee', ['gobletSquat', 'frontSquat', 'sumoSquat', 'bodySquat', 'wallSit', 'reverseLunge', 'splitSquat', 'bodyLunge', 'bodySplit', 'sideLunge', 'kneePushUp']],
+  ankle: ['Ankle', ['calfRaise', 'weightCalf', 'bodyCalf', 'reverseLunge', 'splitSquat', 'bodyLunge', 'bodySplit', 'sideLunge']],
+}
+export const JOINTS = Object.entries(LOADS).map(([id, [name]]) => [id, name])
+export const loadsAny = (figure, joints) => joints.some((j) => LOADS[j]?.[1].includes(figure))
+
 export const REASONS = [['hard', 'Too hard'], ['easy', 'Too easy'], ['hurts', 'It hurts']]
 
 // The moves to offer instead of `ex`, leaving out `taken` ones that are already in the workout.

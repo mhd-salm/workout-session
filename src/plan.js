@@ -99,8 +99,26 @@ for (const [id, last] of [['push', ['catCow', '10']], ['pull', ['bladeSqueeze', 
 WARMUPS['free-legs'] = WARMUPS.legs
 WARMUPS['free-lower'] = WARMUPS.lower
 
+// A few minutes after each workout: [move, seconds, whether it is done on each side].
+const STRETCHES = {
+  chestStretch: ['Chest stretch', 'Clasp your hands behind you, straighten your arms and lift your chest. Keep your ribs down.'],
+  crossArm: ['Shoulder stretch', 'Bring one arm across your chest and press it gently towards you with the other hand.'],
+  childPose: ['Child\'s pose', 'Kneel, sit back on your heels and reach your arms far forward. Let your chest sink.'],
+  calfStretch: ['Calf stretch', 'Hands on a wall, one foot back with that knee straight and the heel down. Lean in slowly.'],
+  hipFlexor: ['Hip stretch', 'Kneel on one knee, tighten that glute and slide your hips a little forward. Stay tall.'],
+  toeReach: ['Hamstring stretch', 'Sit with your legs out in front. Lean forward from your hips and slide your hands down your shins.'],
+  kneeHug: ['Knee hug', 'Lie on your back and pull both knees gently towards your chest. Breathe slowly.'],
+}
+const COOL_DOWNS = {
+  push: [['chestStretch', 30], ['crossArm', 30, true], ['childPose', 45]],
+  legs: [['calfStretch', 30, true], ['hipFlexor', 30, true], ['toeReach', 30], ['kneeHug', 30]],
+}
+COOL_DOWNS.pull = COOL_DOWNS.upper = COOL_DOWNS.push
+COOL_DOWNS.lower = COOL_DOWNS.legs
+const coolDown = (id) => COOL_DOWNS[id.replace('free-', '')].map(([move, seconds, sides]) => ({ id: move, name: STRETCHES[move][0], tip: STRETCHES[move][1], seconds, sides: !!sides, amount: `${seconds} sec${sides ? ' each side' : ''}` }))
+
 const workout = (id, name, focus, ids) => ({
-  id, name, focus, warmup: WARMUPS[id].map(([move, amount]) => ({ id: move, name: MOVES[move][0], tip: MOVES[move][1], amount })), exercises: ids.map((x) => ({ id: x, ...EXERCISES[x] })),
+  id, name, focus, warmup: WARMUPS[id].map(([move, amount]) => ({ id: move, name: MOVES[move][0], tip: MOVES[move][1], amount })), cool: coolDown(id), exercises: ids.map((x) => ({ id: x, ...EXERCISES[x] })),
 })
 
 // Done in this order across your training days.
@@ -129,8 +147,9 @@ export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Sa
 export const DEFAULT_REST = [2, 6] // Wednesday and Sunday
 export const DEFAULT_KG = 10
 export const PRESETS = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30] // kilograms, one dumbbell
-export const heavier = (kg) => PRESETS.find((p) => p > kg)
-export const lighter = (kg) => PRESETS.findLast((p) => p < kg)
+// The next weight up or down, out of the ones the person owns once they have said which.
+export const heavier = (kg, owned = []) => (owned.length ? owned : PRESETS).find((p) => p > kg)
+export const lighter = (kg, owned = []) => (owned.length ? owned : PRESETS).findLast((p) => p < kg)
 
 // Sets and reps for a different weight from the one they were written for. Reps fall as the weight
 // rises, and a big jump also starts with fewer sets. A rule of thumb, not a strength test.
@@ -169,7 +188,7 @@ export function library(data, stage) {
     const kg = onDay ?? data.kg[id] ?? data.dumbbell, fit = atWeight(base, kg, base.madeFor ?? DEFAULT_KG), more = data.moreSets[id]
     // `fullSets` is what the exercise builds back up to, one set at a time.
     const usual = more?.kg === kg ? Math.max(fit.sets, Math.min(more.sets, base.sets)) : fit.sets, sets = stageSets(stage, usual, base.sets, place)
-    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, usual: base.reps, kg, sets, fullSets: stage?.id === 'start' ? sets : base.sets }
+    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, usual: base.reps, kg, up: heavier(kg, data.owned), down: lighter(kg, data.owned), sure: data.owned.length > 0, sets, fullSets: stage?.id === 'start' ? sets : base.sets }
   }
   const build = (id) => {
     const base = BUILT_IN.find((w) => w.id === id), mine = data.workouts[id]
@@ -178,6 +197,7 @@ export function library(data, stage) {
     return {
       id, own: !base, changed: !!mine, name: mine?.name ?? base.name, focus: base ? base.focus : 'Your own workout',
       warmup: (base ?? ready.find((w) => w.id === matching(mine.warm ?? 'push', data.equipment))).warmup.map((m) => (!bare && data.dumbbell >= 15 && WITH_DUMBBELL.includes(m.id) ? { ...m, tip: `${m.tip} Your dumbbell is heavy for a warm-up, so use a water bottle or empty hands.` } : m)),
+      cool: (base ?? ready.find((w) => w.id === matching(mine.warm ?? 'push', data.equipment))).cool,
       exercises: ids.map((x, i) => exercise(x, undefined, i)).filter((ex) => ex && !ex.gone),
     }
   }

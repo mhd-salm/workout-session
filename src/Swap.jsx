@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { heavier, lighter, loadText } from './plan'
+import { loadText } from './plan'
 import { REASONS, mainMuscles, swapsFor } from './swaps'
 import { NAMES } from './tension'
 
@@ -27,8 +27,8 @@ export default function Swap({ ex, lib, taken, swap }) {
             {REASONS.map(([id, label]) => <button key={id} className="plain" aria-pressed={reason === id} onClick={() => setReason(id)}>{label}</button>)}
           </div>
           {reason === 'hurts' && <p className="mistake">Stop this exercise for today. If the pain is sharp, or is still there in a few days, see a doctor. Only do the swap if it feels fine.</p>}
-          {reason === 'hard' && ex.load !== 'body' && lighter(ex.kg) && <p>Try {lighter(ex.kg)} kg first. A lighter weight often fixes it.</p>}
-          {reason === 'easy' && ex.load !== 'body' && heavier(ex.kg) && <p>Try {heavier(ex.kg)} kg first if you have it.</p>}
+          {reason === 'hard' && ex.load !== 'body' && ex.down && <p>Try {ex.down} kg first. A lighter weight often fixes it.</p>}
+          {reason === 'easy' && ex.load !== 'body' && ex.up && <p>Try {ex.up} kg first{ex.sure ? '' : ' if you have it'}.</p>}
           {reason && options.length === 0 && <p>{reason === 'hard' ? 'There is nothing easier for this with your equipment. Do fewer reps, or rest longer between sets.' : reason === 'easy' ? `There is nothing harder for this with your equipment. ${ex.harder}` : 'There is no good swap for this. Skip it today.'}</p>}
           {options.map((x) => (
             <button key={x.id} className="option" onClick={() => { swap(ex, x.id, always); setOpen(false) }}>

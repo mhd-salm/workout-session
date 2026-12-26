@@ -1,6 +1,6 @@
 // Works out progress from the saved log.
 import { countDone, dateKey, fromKey, lastTime, sessionDone, weekOf, weekday } from './store.js'
-import { DEFAULT_KG, heavier, lighter } from './plan.js'
+import { DEFAULT_KG } from './plan.js'
 import { NAMES, musclesOf, peakOf } from './tension.js'
 
 const days = (data) => Object.keys(data.sessions).filter((k) => sessionDone(data.sessions[k]) > 0).sort()
@@ -57,16 +57,18 @@ function musclesBetween(data, lib, from, to) {
 // `level` asks for an easier ('hard') or harder ('easy') exercise to be offered, as the reasons in swaps.js.
 export function advice(ex, last) {
   if (!last) return null
-  const weighted = ex.load !== 'body', up = heavier(last.kg), down = lighter(last.kg)
+  if (ex.light) return { text: 'Easy week. Stop each set well before it gets hard.' }
+  if (ex.back) return ex.back >= 56 && ex.load !== 'body' && ex.down && last.kg === ex.kg ? { kg: ex.down, text: `It has been ${Math.floor(ex.back / 7)} weeks. Start with ${ex.down} kg and build back up.` } : { text: `It has been ${Math.floor(ex.back / 7)} weeks, so start lighter and build back up.` }
+  const weighted = ex.load !== 'body', up = ex.up, down = ex.down
   // Reps at another weight say nothing about this one.
   if (weighted && last.kg !== ex.kg) return null
   const felt = last.feel === 'easy' ? { text: 'It felt easy last time, so aim a bit higher.' }
-    : last.feel !== 'hard' ? null : ex.eased ? { text: 'It has felt hard, so there are fewer sets for now.', ...(!weighted && { level: 'hard' }) } : { text: 'It felt hard last time, so aim a bit lower.' }
+    : last.feel !== 'hard' ? null : ex.eased === 'hard' ? { text: 'It has felt hard, so there are fewer sets for now.', ...(!weighted && { level: 'hard' }) } : { text: 'It felt hard last time, so aim a bit lower.' }
   if (last.sets.length < ex.sets || last.sets.some((r) => r == null)) return felt
   if (weighted && ex.sets < ex.fullSets && last.feel !== 'hard' && last.sets.every((r) => r >= ex.reps[0])) return { sets: ex.sets + 1, text: `${ex.kg} kg is going well. Ready for one more set?` }
   if (last.sets.every((r) => r >= ex.reps[1])) {
     if (last.feel === 'hard') return { text: 'You reached the top of the range, but it felt hard. Do the same once more before going further.' }
-    return weighted && up ? { kg: up, text: `You reached ${ex.reps[1]} on every set. Go up to ${up} kg if you have it.` } : { text: 'Time to make it harder.', harder: true, level: 'easy' }
+    return weighted && up ? { kg: up, text: `You reached ${ex.reps[1]} on every set. Go up to ${up} kg${ex.sure ? '' : ' if you have it'}.` } : { text: 'Time to make it harder.', harder: true, level: 'easy' }
   }
   if (weighted && down && last.feel !== 'easy' && last.sets.every((r) => r < ex.reps[0])) return { kg: down, text: `Every set was under ${ex.reps[0]}. Drop to ${down} kg and build back up.` }
   if (!weighted && last.feel === 'hard' && last.sets.every((r) => r < ex.reps[0])) return { text: `Every set was under ${ex.reps[0]} and it felt hard. An easier version will help you build up.`, level: 'hard' }

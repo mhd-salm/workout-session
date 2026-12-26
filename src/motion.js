@@ -5,13 +5,14 @@
 //   say     what to tell the person during the lift, the lower and the pause
 //   swing   continuous back and forth, seconds for a full cycle
 //   loop    continuous circle, seconds per turn
-//   hold    a still position
+//   hold    a still position; relax for a stretch
 const PRESS = { first: 'lift', lift: 0.8, lower: 1.9, top: 0.5, rest: 0.45, say: ['Press up', 'Lower slowly', 'Hold'] }
 const PUSH = { first: 'lower', lift: 0.75, lower: 1.8, top: 0.35, rest: 0.5, say: ['Push up', 'Lower slowly', 'Hold'] }
 const ROW = { first: 'lift', lift: 0.75, lower: 1.7, top: 0.7, rest: 0.45, say: ['Pull', 'Lower slowly', 'Squeeze'] }
 const CURL = { first: 'lift', lift: 0.8, lower: 2.1, top: 0.45, rest: 0.45, say: ['Curl up', 'Lower slowly', 'Squeeze'] }
 const SQUAT = { first: 'lower', lift: 0.9, lower: 1.8, top: 0.4, rest: 0.55, say: ['Stand up', 'Lower slowly', 'Hold'] }
 const BRIDGE = { first: 'lift', lift: 0.75, lower: 1.7, top: 1, rest: 0.45, say: ['Push your hips up', 'Lower slowly', 'Squeeze'] }
+const STRETCH = { hold: true, relax: true }
 
 export const MOTION = {
   floorPress: PRESS, squeezePress: PRESS, shoulderPress: PRESS, easyFloorPress: PRESS, easyPress: PRESS,
@@ -55,6 +56,7 @@ export const MOTION = {
   sideLunge: { ...SQUAT, lift: 1, lower: 1.8, say: ['Push back up', 'Sit to the side', 'Hold'] },
   bodyBridge: BRIDGE, wallSit: { hold: true },
   armCircles: { loop: 2.8 }, hipCircles: { loop: 3 },
+  chestStretch: STRETCH, crossArm: STRETCH, childPose: STRETCH, calfStretch: STRETCH, hipFlexor: STRETCH, toeReach: STRETCH, kneeHug: STRETCH,
   plank: { hold: true }, sidePlank: { hold: true }, bodyMap: { hold: true },
 }
 
@@ -97,7 +99,7 @@ export function motionAt(id, s) {
   const speed = m.loop ? 0 : (position(m, Math.min(length, s + 0.02)) - position(m, Math.max(0, s - 0.02))) / 0.04
   if (m.loop || m.swing || m.hold) {
     const wave = 0.5 - 0.5 * Math.cos((2 * Math.PI * s) / length)
-    return { t, speed, breath: wave, phase: '', cue: m.hold ? (s < length / 2 ? 'Breathe in, stay tight' : 'Breathe out, stay tight') : '' }
+    return { t, speed, breath: wave, phase: '', cue: m.relax ? (s < length / 2 ? 'Breathe in' : 'Breathe out, relax') : m.hold ? (s < length / 2 ? 'Breathe in, stay tight' : 'Breathe out, stay tight') : '' }
   }
   // Breathe in on the way down and out on the way up.
   const breath = m.first === 'lift' ? 1 - t : t

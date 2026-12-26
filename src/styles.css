@@ -314,3 +314,9 @@ body:has(.guide[open]) { overflow: hidden; }
 .guide-end .rate { margin: 0; padding: 0; text-align: left; }
 .rate summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .rate details p { margin-top: .625rem; color: var(--soft); }
+.guide-top .voice { width: auto; padding: 0 .75rem; font-size: .9375rem; white-space: nowrap; }
+.voice[aria-pressed='true'], .panel .pair [aria-pressed='true'], .joints [aria-pressed='true'] { background: var(--tint); border-color: var(--green); }
+.exercises + .warmup { margin-top: .75rem; }
+.joints { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .5rem; }
+.guide-top .voice { border-radius: 8px; }
+.checkin .pair > button { height: 48px; }

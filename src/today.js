@@ -1,8 +1,9 @@
 // One day's workout: the plan, with that day's swaps, time limit and logged sets on top.
-import { adapt } from './adapt.js'
-import { DEFAULT_KG } from './plan.js'
+import { adapt, daysBetween, lightOn } from './adapt.js'
+import { DEFAULT_KG, matching } from './plan.js'
 import { repLength } from './motion.js'
-import { countDone } from './store.js'
+import { countDone, dateKey, fromKey, sessionDone, weekOf, weekday } from './store.js'
+import { loadsAny, swapsFor } from './swaps.js'
 import { musclesOf, peakOf } from './tension.js'
 
 export const TIMES = [15, 30, 45]
@@ -39,7 +40,7 @@ export function shorten(w, minutes) {
   }
 }
 
-// `past` is { sessions, day }: with it, sets and reps follow from the workouts before that day.
+// `past` is `pastOf` in adapt.js plus the day: with it, sets and reps follow from the workouts before that day.
 export function dayWorkout(lib, session, workoutId, past) {
   const planned = lib.workout(workoutId)
   if (!planned) return null
@@ -47,20 +48,61 @@ export function dayWorkout(lib, session, workoutId, past) {
   // The weight used that day decides its sets and reps. Logs from before weights were saved were all the default.
   const get = (id, place) => {
     const ex = lib.exercise(id, session?.kg?.[id] ?? (countDone(logged(id)) ? DEFAULT_KG : undefined), place)
-    return ex && past ? adapt(ex, past.sessions, past.day) : ex
+    return ex && past ? adapt(ex, past, past.day) : ex
   }
   const whole = { ...planned, exercises: planned.exercises.map((ex, i) => ({ ...get(ex.id, i), slot: ex.id })) }
   const w = session?.minutes ? shorten(whole, session.minutes) : whole
+  // Moves that load a sore joint make way for a gentler one, or are left out when there is none.
+  const sore = past ? Object.keys(past.sore ?? {}).filter((j) => past.sore[j] <= past.day) : [], used = whole.exercises.map((ex) => ex.id)
+  const gentle = new Map(whole.exercises.filter((ex) => !session?.swap?.[ex.id] && loadsAny(ex.figure, sore)).map((ex) => {
+    const to = swapsFor(lib, ex, 'hurts', used).find((x) => !loadsAny(x.figure, sore))?.id ?? null
+    if (to) used.push(to)
+    return [ex.id, to]
+  }))
   const exercises = whole.exercises.flatMap((ex) => {
-    const kept = w.exercises.find((x) => x.id === ex.id), to = session?.swap?.[ex.id], other = to && get(to), before = countDone(logged(ex.id))
+    const kept = w.exercises.find((x) => x.id === ex.id), before = countDone(logged(ex.id)), calm = gentle.has(ex.id)
+    // A swap to itself means the planned exercise was asked for, sore or not.
+    const picked = session?.swap?.[ex.id] ?? gentle.get(ex.id), to = picked === ex.id ? null : picked, other = to && get(to)
+    if (calm && (before >= ex.sets || (!to && before))) return [{ ...ex, sets: before, fullSets: before }]
+    if (calm && !to) return []
     // Anything already done stays in view, even when the short version leaves it out.
     if (!kept && !before && !countDone(logged(to))) return []
     const own = kept ?? { ...ex, sets: Math.max(1, before), fullSets: Math.max(1, before) }
     if (!other) return [own]
     // The swap takes over the sets that are left.
     const sets = Math.max(1, own.sets - before)
-    return [{ ...other, slot: ex.id, insteadOf: own.name, sets, fullSets: sets }]
+    return [{ ...other, slot: ex.id, insteadOf: own.name, calm, sets, fullSets: sets }]
   }).filter((ex, i, all) => all.findIndex((x) => x.id === ex.id) === i) // the same exercise only once
   // `taken` is everything planned or shown, which a swap should not offer again.
-  return { ...w, full: minutesOf(whole), taken: [...new Set([...whole.exercises, ...exercises].map((ex) => ex.id))], exercises: exercises.map((ex) => ({ ...ex, sets: Math.max(ex.sets, (logged(ex.id) ?? []).findLastIndex((r) => r != null) + 1) })) }
+  return { ...w, calmed: gentle.size, full: minutesOf(whole), taken: [...new Set([...whole.exercises, ...exercises].map((ex) => ex.id))], exercises: exercises.map((ex) => ({ ...ex, sets: Math.max(ex.sets, (logged(ex.id) ?? []).findLastIndex((r) => r != null) + 1) })) }
+}
+
+// The oldest workout skipped in the last six days, as { key, id }, or null. Doing it on another day counts, so
+// moving one along makes the next one come up tomorrow. A day marked as a rest day was not missed.
+export function missedDay(data, lib, today) {
+  const trained = Object.keys(data.sessions).filter((k) => sessionDone(data.sessions[k])).sort(), last = trained.findLast((k) => k < today)
+  if (!last || sessionDone(data.sessions[today]) || daysBetween(last, today) >= 14) return null
+  const d = fromKey(today), days = Array.from({ length: 6 }, (_, i) => dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 6 + i)))
+  const done = days.filter((k) => sessionDone(data.sessions[k])).map((k) => matching(data.sessions[k].workoutId, data.equipment))
+  for (const key of days) {
+    const id = lib.week[weekday(fromKey(key))], at = done.indexOf(id)
+    if (key < trained[0] || id === 'rest' || data.sessions[key]?.workoutId === 'rest') continue
+    if (at < 0) return id === (data.sessions[today]?.workoutId ?? lib.week[weekday(d)]) ? null : { key, id }
+    done.splice(at, 1)
+  }
+  return null
+}
+
+// Whether an easy week is worth offering: six steady weeks in a row, or four when most workouts feel hard.
+export function easyWeekDue(data, today) {
+  if (lightOn(data.easyFrom, today) || (data.easyAsked && daysBetween(data.easyAsked, today) < 14)) return 0
+  const trained = Object.keys(data.sessions).filter((k) => k < today && sessionDone(data.sessions[k])).sort(), d = fromKey(today)
+  let weeks = 0
+  for (let back = 1; ; back++) {
+    const week = weekOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7 * back)).map(dateKey)
+    if (trained.filter((k) => week.includes(k)).length < 3 || week.some((k) => lightOn(data.easyFrom, k))) break
+    weeks++
+  }
+  const rated = trained.map((k) => data.sessions[k].rate).filter(Boolean).slice(-5)
+  return weeks >= 6 || (weeks >= 4 && rated.filter((r) => r === 'hard').length >= 3) ? weeks : 0
 }

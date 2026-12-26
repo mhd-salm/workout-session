@@ -3,6 +3,7 @@
 // Reps:   easy asks for a few more, just right for one more, hard for a few less. No answer counts as just right.
 // Sets:   one fewer after feeling hard twice in a row, back again after one easy or two just right.
 // Weight, or a harder or easier version, is only ever offered, see `advice` in stats.js.
+// Breaks: after two weeks or more without training it starts lighter, and lighter still after four or eight.
 // It is all worked out from the log each time, so changing an old answer changes what follows.
 import { countDone, fromKey, lastTime } from './store.js'
 
@@ -18,35 +19,63 @@ function goal(done, [low, high], feel, timed) {
   return Math.min(high, done + (feel === 'easy' ? (timed ? 10 : 3) : timed ? 5 : 1))
 }
 
-// How many sets to leave out for now.
-function setsOff(sessions, id, before) {
-  let off = 0, hard = 0, fine = 0
+export const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5)
+export const lightOn = (easyFrom, day) => easyFrom.some((from) => day >= from && daysBetween(from, day) < 7)
+
+// What `adapt` goes by. Easy weeks are left out of the log, so the numbers pick up where they were.
+export function pastOf({ sessions, easyFrom = [], sore = {} }) {
+  const kept = Object.entries(sessions).filter(([k]) => !lightOn(easyFrom, k))
+  return { sessions: Object.fromEntries(kept), trained: Object.keys(sessions).filter((k) => Object.values(sessions[k].sets).some(countDone)).sort(), easyFrom, sore }
+}
+const BREAK = 14, LONG = 28 // days without any workout
+// The longest stretch without training between two days.
+function gap(trained, from, to) {
+  const days = [from, ...trained.filter((k) => k > from && k < to), to]
+  return Math.max(...days.slice(1).map((k, i) => daysBetween(days[i], k)))
+}
+
+// How many sets to leave out for now, and why.
+function setsOff({ sessions, trained }, id, before) {
+  let off = 0, hard = 0, fine = 0, why, prev
+  const rested = (key) => { const days = prev ? gap(trained, prev, key) : 0; if (days >= BREAK) { off = Math.max(off, days >= LONG ? 2 : 1); why = 'break'; hard = fine = 0 } }
   for (const key of Object.keys(sessions).filter((k) => k < before && countDone(sessions[k].sets[id])).sort()) {
+    rested(key)
+    prev = key
     const feel = feelOf(sessions[key], id)
-    if (feel === 'hard') { fine = 0; if (++hard === 2) { off = Math.min(2, off + 1); hard = 0 } }
+    if (feel === 'hard') { fine = 0; if (++hard === 2) { off = Math.min(2, off + 1); hard = 0; why = 'hard' } }
     else { hard = 0; if (feel === 'easy' || ++fine === 2) { off = Math.max(0, off - 1); fine = 0 } }
   }
-  return off
+  rested(before)
+  return [off, why]
 }
 
 // An exercise with `aim`, the goal for each set, and with fewer sets when it has been too much.
-export function adapt(ex, sessions, day) {
-  const last = lastTime(sessions, ex.id, day), timed = ex.unit === 'sec', least = Math.min(2, ex.sets)
-  const fit = (sets) => (sets < ex.sets ? { ...ex, sets, fullSets: sets, eased: true } : ex)
+//   eased  why there are fewer sets: 'hard' or 'break'
+//   back   days off, on the first time after a break
+//   light  true in an easy week: half the sets, and no pushing
+export function adapt(ex, past, day) {
+  const { sessions, trained, easyFrom } = past, last = lastTime(sessions, ex.id, day), timed = ex.unit === 'sec', least = Math.min(2, ex.sets), light = lightOn(easyFrom, day)
+  const fit = (off, eased) => {
+    const sets = light ? Math.max(least, Math.ceil(ex.sets / 2)) : Math.max(least, ex.sets - off)
+    return { ...ex, ...(sets < ex.sets && { sets, fullSets: sets, eased }), ...(light && { light }) }
+  }
   if (!last) {
+    const before = trained.findLast((k) => k < day)
+    if (light || (before && daysBetween(before, day) >= BREAK)) return fit(1, 'break')
     // Never done, so go by how the last workout felt.
     const key = Object.keys(sessions).filter((k) => k < day && sessions[k].rate && Object.values(sessions[k].sets).some(countDone)).sort().pop()
-    const rate = key && (day.length < 10 || fromKey(day) - fromKey(key) <= FRESH * 864e5) ? sessions[key].rate : null
-    if (rate === 'hard') return fit(Math.max(least, ex.sets - 1))
+    const rate = key && !(daysBetween(key, day) > FRESH) ? sessions[key].rate : null
+    if (rate === 'hard') return fit(1, 'hard')
     if (rate !== 'easy') return ex
     const more = ex.reps[0] + (ex.reps[1] - ex.reps[0]) / 4
     return { ...ex, aim: Array(ex.sets).fill(timed ? Math.round(more / 5) * 5 : Math.round(more)) }
   }
-  const next = fit(Math.max(least, ex.sets - setsOff(sessions, ex.id, day)))
+  const away = gap(trained, last.key, day), next = { ...fit(...setsOff(past, ex.id, day)), ...(away >= BREAK && { back: away }) }
   // Reps at another weight say nothing about this one.
   if (ex.load !== 'body' && last.kg !== ex.kg) return next
-  const lowest = Math.min(...last.sets.filter((r) => r != null))
-  return { ...next, aim: Array.from({ length: next.sets }, (_, i) => goal(last.sets[i] ?? lowest, ex.reps, last.feel, timed)) }
+  const lowest = Math.min(...last.sets.filter((r) => r != null)), share = away >= 56 ? 0.6 : away >= LONG ? 0.75 : away >= BREAK ? 0.9 : light ? 0.8 : 0
+  const less = (n) => Math.min(ex.reps[1], timed ? Math.max(5, Math.round((n * share) / 5) * 5) : Math.max(1, Math.round(n * share)))
+  return { ...next, aim: Array.from({ length: next.sets }, (_, i) => { const n = last.sets[i] ?? lowest; return share ? less(n) : goal(n, ex.reps, last.feel, timed) }) }
 }
 
 export const aimFor = (ex, i) => ex.aim?.[i] ?? ex.aim?.at(-1) ?? ex.reps[0]

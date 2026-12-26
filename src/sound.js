@@ -19,3 +19,14 @@ export function beep(pitch = 880, length = 0.35) {
     osc.stop(ctx.currentTime + length)
   } catch { /* sound is optional */ }
 }
+
+// Says a line out loud with the device's own voice, replacing one still being said.
+export function speak(text) {
+  try {
+    speechSynthesis.cancel()
+    if (!text) return
+    const line = new SpeechSynthesisUtterance(text)
+    line.lang = 'en-GB'
+    speechSynthesis.speak(line)
+  } catch { /* sound is optional */ }
+}

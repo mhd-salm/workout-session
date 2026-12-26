@@ -10,11 +10,11 @@ const WHY = {
 }
 
 // Asks how the whole workout felt, then shows what that changes.
-export default function Rate({ workout, session, sessions, lib, setRate }) {
+export default function Rate({ workout, session, past, lib, setRate }) {
   const rate = session?.rate
   const next = !rate ? [] : workout.exercises.filter((ex) => countDone(session.sets[ex.id])).map((x) => {
-    const ex = adapt(lib.exercise(x.id), sessions, LATER), tip = advice(ex, lastTime(sessions, ex.id, LATER))
-    return { ex, more: tip?.kg ? ` Try ${tip.kg} kg if you have it.` : tip?.harder ? ' Ready for a harder version.' : tip?.level === 'hard' ? ' An easier version is on offer.' : '' }
+    const ex = adapt(lib.exercise(x.id), past, LATER), tip = advice(ex, lastTime(past.sessions, ex.id, LATER))
+    return { ex, more: tip?.kg ? ` Try ${tip.kg} kg${ex.sure ? '' : ' if you have it'}.` : tip?.harder ? ' Ready for a harder version.' : tip?.level === 'hard' ? ' An easier version is on offer.' : '' }
   })
   return (
     <section className="rate">

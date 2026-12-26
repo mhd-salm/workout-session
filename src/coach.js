@@ -155,6 +155,11 @@ function food(id, a, weight) {
   const eat = { lose: 'Eat about 300 to 500 calories a day less than you need to stay the same.', build: 'Eat about 200 to 300 calories a day more than you need to stay the same.' }[id] ?? 'Eat about as much as you do now.'
   return `${eat} Aim for ${grams(1.2)} to ${grams(1.6)} g of protein a day, spread over your meals.`
 }
+// Grams of protein a day as [low, high], or null when there is no plan to go by.
+export function proteinFor(data, today) {
+  const c = coach(data, today)
+  return c?.a.adult ? [1.2, 1.6].map((x) => Math.round((Math.min(c.weight, c.a.range[1]) * x) / 5) * 5) : null
+}
 const walkTarget = (stage, week) => Math.min(stage.walk, 60 + 30 * (week - 1))
 // The stage on one day and how long it had been going, which `library` uses to set the sets.
 export function stageOn(plan, day) {
