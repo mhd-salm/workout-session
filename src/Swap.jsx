@@ -3,6 +3,12 @@ import { heavier, lighter, loadText } from './plan'
 import { REASONS, mainMuscles, swapsFor } from './swaps'
 import { NAMES } from './tension'
 
+// One tap to move to a harder or easier version for good.
+export function Offer({ ex, lib, level, taken, swap }) {
+  const [to] = swapsFor(lib, ex, level, taken)
+  return to ? <button onClick={() => swap(ex, to.id, true)}>Switch to {to.name.toLowerCase()}</button> : null
+}
+
 // Offers another exercise for the same muscles, for today or for good.
 export default function Swap({ ex, lib, taken, swap }) {
   const [open, setOpen] = useState(false)

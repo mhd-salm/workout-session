@@ -309,3 +309,8 @@ progress::-moz-progress-bar { background: var(--green); }
 .row > * { flex: 1; }
 .guide details[open] > * + * { margin-top: .625rem; }
 body:has(.guide[open]) { overflow: hidden; }
+
+.rate { display: grid; gap: .625rem; margin-bottom: .75rem; padding: 1rem; background: var(--card); border-radius: 12px; }
+.guide-end .rate { margin: 0; padding: 0; text-align: left; }
+.rate summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.rate details p { margin-top: .625rem; color: var(--soft); }

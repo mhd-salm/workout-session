@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckIn } from './PersonalPlan'
+import { FEELS, aimFor, aimText } from './adapt'
 import { cloudReady, useCloud } from './cloud'
 import { stageOn } from './coach'
 import { FORMS } from './forms'
@@ -7,12 +8,13 @@ import Guide from './Guide'
 import { DAYS, DEFAULT_KG, heavier, library, lighter, loadText } from './plan'
 import Plan, { target } from './PlanScreen'
 import Progress from './Progress'
+import Rate from './Rate'
 import Settings from './Settings'
 import { Shape, measuresAt, shapeOf } from './shape'
 import { beep, unlockSound } from './sound'
 import { advice } from './stats'
 import { change, countDone, dateKey, exportData, fromKey, lastTime, mergeBackup, readBackup, sessionDone, useStore, weekOf, weekday } from './store'
-import Swap from './Swap'
+import Swap, { Offer } from './Swap'
 import { TIMES, dayWorkout } from './today'
 
 // The 3D figure is a big download, so it only loads when an exercise is opened.
@@ -74,7 +76,7 @@ function Workout({ data, setData, openPlan, stopTimer, startRest, startWork }) {
   const idFor = (key) => data.sessions[key]?.workoutId ?? lib.week[weekday(fromKey(key))]
   const workoutId = idFor(selected)
   const session = data.sessions[selected]
-  const workout = dayWorkout(lib, session, workoutId)
+  const workout = dayWorkout(lib, session, workoutId, { sessions: data.sessions, day: selected })
   const onDay = (id) => workout.exercises.find((ex) => ex.id === id)
 
   const patchSession = (fn) => setData((d) => {
@@ -100,6 +102,7 @@ function Workout({ data, setData, openPlan, stopTimer, startRest, startWork }) {
     })
     patchSession((s) => { const { [ex.slot]: _, ...others } = s.swap ?? {}; return { ...s, swap: to && !always ? { ...others, [ex.slot]: to } : others } })
   }
+  const setRate = (rate) => patchSession((s) => ({ ...s, rate }))
   const setFeel = (exId, feel) => patchSession((s) => ({ ...s, feel: { ...s.feel, [exId]: feel } }))
 
   const total = workout?.exercises.reduce((n, ex) => n + ex.sets, 0) ?? 0
@@ -158,8 +161,10 @@ function Workout({ data, setData, openPlan, stopTimer, startRest, startWork }) {
           <button className="log go" onClick={() => { unlockSound(); stopTimer(); setGuiding(true) }}>{done > 0 ? 'Continue workout' : 'Start workout'}</button>
         </>
       )}
+      {workout && !isFuture && done > 0 && (done >= total / 2 || session.rate) && <Rate workout={workout} session={session} sessions={data.sessions} lib={lib} setRate={setRate} />}
+      {done === 0 && workout?.exercises.some((ex) => ex.aim || ex.eased) && <p className="note">Set from how your last workouts went.</p>}
       {guiding && workout && <Guide workout={workout} session={session} sessions={data.sessions} dayKey={selected} lib={lib} onClose={() => setGuiding(false)}
-        actions={{ setReps, setKg, setFeel, addSet, swap, warmedUp: (warmedUp) => patchSession((s) => ({ ...s, warmedUp })) }} />}
+        actions={{ setReps, setKg, setFeel, setRate, addSet, swap, warmedUp: (warmedUp) => patchSession((s) => ({ ...s, warmedUp })) }} />}
       <CheckIn data={data} setData={setData} today={today} openPlan={openPlan} />
       </div>
 
@@ -236,13 +241,14 @@ function ExerciseList({ workout, session, sessions, dayKey, readOnly, lib, swap,
         <Exercise key={ex.id} startWork={startWork} ex={ex} addSet={(n) => addSet(ex, n)} feel={session?.feel?.[ex.id]} setKg={(kg) => setKg(ex.id, kg)} setFeel={(f) => setFeel(ex.id, f)} sets={session?.sets[ex.id]} last={lastTime(sessions, ex.id, dayKey)}
           open={open === ex.id} onToggle={() => setOpen(open === ex.id ? null : ex.id)}
           readOnly={readOnly} log={(i, reps) => log(ex, i, reps)}
+          offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} swap={(from, to, always) => { swap(from, to, always); setOpen(to) }} />}
           swapper={!readOnly && <Swap ex={ex} lib={lib} taken={workout.taken} swap={(from, to, always) => { swap(from, to, always); setOpen(to ?? from.slot) }} />} />
       ))}
     </ol>
   )
 }
 
-function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet, setKg, setFeel, startWork, swapper }) {
+function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet, setKg, setFeel, startWork, swapper, offer }) {
   const done = countDone(sets), weighted = ex.load !== 'body'
   const tip = advice(ex, last), form = FORMS[ex.figure]
   return (
@@ -251,7 +257,7 @@ function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet,
         <button aria-expanded={open} onClick={onToggle}>
           <span className="name">{ex.name}</span>
           <span className="load">{loadText(ex)}</span>
-          <span className="target">{target(ex)}</span>
+          <span className="target">{ex.aim ? aimText(ex) : target(ex)}</span>
           <span className="count">{done}/{ex.sets}</span>
         </button>
       </h2>
@@ -263,6 +269,7 @@ function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet,
             <div className="harder now">
               <p>{tip.text}{tip.harder && ` ${ex.harder}`}</p>
               {tip.sets && !readOnly && <button onClick={() => addSet(tip.sets)}>Do {tip.sets} sets</button>}
+              {tip.level && !readOnly && done === 0 && offer(tip.level)}
               {tip.kg && !readOnly && ex.kg !== tip.kg && <button onClick={() => setKg(tip.kg)}>Use {tip.kg} kg</button>}
             </div>
           )}
@@ -270,12 +277,12 @@ function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet,
           {weighted && !readOnly && <Weight ex={ex} setKg={setKg} />}
           {!readOnly && Array.from({ length: ex.sets }, (_, i) => (
             <SetRow key={`${i}-${ex.kg}`} index={i} ex={ex} startWork={ex.unit === 'sec' && i === Array.from({ length: ex.sets }, (_, n) => sets?.[n] ?? null).indexOf(null) ? startWork : null} logged={sets?.[i] ?? null}
-              suggested={(ex.load === 'body' || last?.kg === ex.kg ? last?.sets[i] : null) ?? ex.reps[0]} log={(reps) => log(i, reps)} />
+              suggested={aimFor(ex, i)} log={(reps) => log(i, reps)} />
           ))}
           {!readOnly && done > 0 && (
             <div className="feel" role="group" aria-label="How did it feel?">
               <span>How did it feel?</span>
-              {[['easy', 'Easy'], ['right', 'Just right'], ['hard', 'Hard']].map(([id, label]) => <button key={id} aria-pressed={feel === id} onClick={() => setFeel(feel === id ? 'right' : id)}>{label}</button>)}
+              {FEELS.map(([id, label]) => <button key={id} aria-pressed={feel === id} onClick={() => setFeel(feel === id ? 'right' : id)}>{label}</button>)}
             </div>
           )}
           {form && (

@@ -5,6 +5,7 @@ A five-day home workout plan for two dumbbells or no equipment at all, with 3D f
 - A warm-up and five to seven exercises for each training day. Choose the workout for each day, change what is in it, or add your own
 - 3D figures that show which muscles are under tension at each moment (estimates, not measurements)
 - A guided mode that walks through the warm-up, sets and rests one screen at a time
+- Each workout sets its reps and sets from the ones before and from how they felt: easy, just right or hard
 - Swaps when an exercise is too hard, too easy or hurts, and 15, 30 or 45 minute versions of each workout
 - A weekly summary with new bests, missed muscles and what to aim for next
 - Installs like an app and works without internet after the first visit

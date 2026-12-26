@@ -1,0 +1,35 @@
+import { FEELS, adapt, aimText } from './adapt'
+import { advice } from './stats'
+import { countDone, lastTime } from './store'
+
+const LATER = '9999' // after every logged day
+const WHY = {
+  easy: 'Got it. Your next workouts ask for more.',
+  right: 'Got it. Your next workouts go up in small steps.',
+  hard: 'Got it. Your next workouts ease off a little.',
+}
+
+// Asks how the whole workout felt, then shows what that changes.
+export default function Rate({ workout, session, sessions, lib, setRate }) {
+  const rate = session?.rate
+  const next = !rate ? [] : workout.exercises.filter((ex) => countDone(session.sets[ex.id])).map((x) => {
+    const ex = adapt(lib.exercise(x.id), sessions, LATER), tip = advice(ex, lastTime(sessions, ex.id, LATER))
+    return { ex, more: tip?.kg ? ` Try ${tip.kg} kg if you have it.` : tip?.harder ? ' Ready for a harder version.' : tip?.level === 'hard' ? ' An easier version is on offer.' : '' }
+  })
+  return (
+    <section className="rate">
+      <div className="feel" role="group" aria-label="How was the whole workout?">
+        <span><b>How was the whole workout?</b></span>
+        {FEELS.map(([id, label]) => <button key={id} aria-pressed={rate === id} onClick={() => setRate(id)}>{label}</button>)}
+      </div>
+      <p role="status">{rate ? WHY[rate] : 'Your next workouts change to match your answer.'}</p>
+      {next.length > 0 && (
+        <details>
+          <summary>See what is next</summary>
+          <ul className="wins">{next.map(({ ex, more }) => <li key={ex.id}><b>{ex.name}</b><span>{aimText(ex)}.{more}</span></li>)}</ul>
+          {Object.keys(session.feel ?? {}).length > 0 && <p>Exercises you rated on their own follow that answer instead.</p>}
+        </details>
+      )}
+    </section>
+  )
+}

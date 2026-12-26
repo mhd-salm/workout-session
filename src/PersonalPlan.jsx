@@ -106,7 +106,7 @@ export function CoachPanel({ data, setData, today }) {
   if (!c || editing) return (
     <section className="panel">
       <h2>{editing && c ? 'Change your plan' : 'Your personal plan'}</h2>
-      {!editing && <p>Optional. The workouts are complete without it. Add your height and weight, and you get a step-by-step plan that changes as your weight does.</p>}
+      {!editing && <p>Optional. Your workouts already progress from what you log and how it felt. Add your height and weight, and you get a step-by-step plan that changes as your weight does.</p>}
       {editing ? <Setup data={data} setData={setData} today={today} onDone={done} /> : <button className="log" onClick={() => setEditing(true)}>Set up my plan</button>}
     </section>
   )

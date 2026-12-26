@@ -1,10 +1,12 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { FEELS, aimFor } from './adapt'
 import { FORMS } from './forms'
 import { heavier, lighter, loadText } from './plan'
 import { beep, unlockSound } from './sound'
 import { advice } from './stats'
 import { countDone, lastTime } from './store'
-import Swap from './Swap'
+import Rate from './Rate'
+import Swap, { Offer } from './Swap'
 
 const Demo = lazy(() => import('./Demo'))
 const Figure = (props) => <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo brief {...props} /></Suspense>
@@ -82,8 +84,8 @@ function Warm({ steps, onDone }) {
   )
 }
 
-function Work({ ex, index, last, log, setKg, addSet, skip, swapper }) {
-  const suggested = (ex.load === 'body' || last?.kg === ex.kg ? last?.sets[index] : null) ?? ex.reps[0]
+function Work({ ex, index, last, log, setKg, addSet, skip, swapper, offer }) {
+  const suggested = aimFor(ex, index)
   const [value, setValue] = useState(suggested)
   const [holding, setHolding] = useState(false)
   const timed = ex.unit === 'sec', unit = timed ? 'sec' : 'reps', by = timed ? 5 : 1, tip = advice(ex, last), form = FORMS[ex.figure]
@@ -94,6 +96,7 @@ function Work({ ex, index, last, log, setKg, addSet, skip, swapper }) {
         <div className="harder now">
           <p>{tip.text}{tip.harder && ` ${ex.harder}`}</p>
           {tip.sets && <button onClick={() => addSet(ex, tip.sets)}>Do {tip.sets} sets</button>}
+          {tip.level && offer(tip.level)}
           {tip.kg && ex.kg !== tip.kg && <button onClick={() => setKg(ex.id, tip.kg)}>Use {tip.kg} kg</button>}
         </div>
       )}
@@ -102,7 +105,7 @@ function Work({ ex, index, last, log, setKg, addSet, skip, swapper }) {
         <output><b>{value}</b> {unit}{ex.side ? ' each side' : ''}</output>
         <button aria-label={`More ${unit}`} onClick={() => setValue(value + by)}>+</button>
       </div>
-      <p className="hint">Aim for {ex.reps[0]} to {ex.reps[1]}.{last && ` Last time: ${last.sets.map((r) => r ?? '–').join(', ')}.`}</p>
+      <p className="hint">{ex.aim ? `Aim for ${suggested}.` : `Aim for ${ex.reps[0]} to ${ex.reps[1]}.`}{last && ` Last time: ${last.sets.map((r) => r ?? '–').join(', ')}.`}</p>
       {timed
         ? <><button className="log" onClick={() => { unlockSound(); setHolding(true) }}>Start {value} sec</button><button className="plain" onClick={() => log(value)}>I did it without the timer</button></>
         : <button className="log" onClick={() => { unlockSound(); log(value) }}>Done</button>}
@@ -125,7 +128,7 @@ function Work({ ex, index, last, log, setKg, addSet, skip, swapper }) {
 
 // The whole workout, one step at a time. Everything is saved as it happens, so it can be left and continued.
 export default function Guide({ workout, session, sessions, dayKey, lib, actions, onClose }) {
-  const { setReps, setKg, setFeel, addSet, swap, warmedUp } = actions
+  const { setReps, setKg, setFeel, setRate, addSet, swap, warmedUp } = actions
   const box = useRef(null), close = useRef(onClose)
   close.current = onClose
   const doneOf = (ex) => countDone(session?.sets[ex.id])
@@ -157,7 +160,7 @@ export default function Guide({ workout, session, sessions, dayKey, lib, actions
   const feel = after && (
     <div className="feel" role="group" aria-label={`How did ${after.name} feel?`}>
       <span>How did {after.name.toLowerCase()} feel?</span>
-      {[['easy', 'Easy'], ['right', 'Just right'], ['hard', 'Hard']].map(([id, label]) => <button key={id} aria-pressed={session?.feel?.[after.id] === id} onClick={() => setFeel(after.id, id)}>{label}</button>)}
+      {FEELS.map(([id, label]) => <button key={id} aria-pressed={session?.feel?.[after.id] === id} onClick={() => setFeel(after.id, id)}>{label}</button>)}
     </div>
   )
 
@@ -173,6 +176,7 @@ export default function Guide({ workout, session, sessions, dayKey, lib, actions
           <h2>{done === total ? 'Workout done' : 'That is it for today'}</h2>
           <p>{done} {done === 1 ? 'set' : 'sets'} logged, {Math.max(1, Math.round((Date.now() - began) / 60000))} min in this session.</p>
           {feel}
+          {done > 0 && <Rate workout={workout} session={session} sessions={sessions} lib={lib} setRate={setRate} />}
           {skipped.length > 0 && done < total && <button className="plain" onClick={() => setSkipped([])}>Go back to what I skipped</button>}
           <button className="log" onClick={onClose}>Finish</button>
         </div>
@@ -197,6 +201,7 @@ export default function Guide({ workout, session, sessions, dayKey, lib, actions
             ) : (
               <Work key={`${ex.id}-${index}-${ex.kg}`} ex={ex} index={index} last={lastTime(sessions, ex.id, dayKey)} log={log} setKg={setKg} addSet={addSet}
                 skip={() => setSkipped([...skipped, ex.slot])}
+                offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} swap={swap} />}
                 swapper={<Swap key={ex.id} ex={ex} lib={lib} taken={workout.taken} swap={swap} />} />
             )}
           </div>

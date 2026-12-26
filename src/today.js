@@ -1,4 +1,5 @@
 // One day's workout: the plan, with that day's swaps, time limit and logged sets on top.
+import { adapt } from './adapt.js'
 import { DEFAULT_KG } from './plan.js'
 import { repLength } from './motion.js'
 import { countDone } from './store.js'
@@ -38,12 +39,16 @@ export function shorten(w, minutes) {
   }
 }
 
-export function dayWorkout(lib, session, workoutId) {
+// `past` is { sessions, day }: with it, sets and reps follow from the workouts before that day.
+export function dayWorkout(lib, session, workoutId, past) {
   const planned = lib.workout(workoutId)
   if (!planned) return null
   const logged = (id) => session?.sets[id]
   // The weight used that day decides its sets and reps. Logs from before weights were saved were all the default.
-  const get = (id, place) => lib.exercise(id, session?.kg?.[id] ?? (countDone(logged(id)) ? DEFAULT_KG : undefined), place)
+  const get = (id, place) => {
+    const ex = lib.exercise(id, session?.kg?.[id] ?? (countDone(logged(id)) ? DEFAULT_KG : undefined), place)
+    return ex && past ? adapt(ex, past.sessions, past.day) : ex
+  }
   const whole = { ...planned, exercises: planned.exercises.map((ex, i) => ({ ...get(ex.id, i), slot: ex.id })) }
   const w = session?.minutes ? shorten(whole, session.minutes) : whole
   const exercises = whole.exercises.flatMap((ex) => {

@@ -6,7 +6,7 @@ const KEY = 'gym.v1'
 const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00', plan: null }
 const EMPTY = { ...SETTINGS, settingsAt: 0, sessions: {}, body: {} }
 
-// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, swap: { plannedId: exerciseId }, minutes: 15 | 30 | 45, feel: { exerciseId: 'easy' | 'right' | 'hard' } } }
+// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, swap: { plannedId: exerciseId }, minutes: 15 | 30 | 45, feel: { exerciseId: 'easy' | 'right' | 'hard' }, rate: the same for the whole workout } }
 // body:     { 'YYYY-MM-DD': { at, height, weight, waist, chest, arm, thigh } }
 // week:     seven workout ids or 'rest', Monday first; null follows restDays
 // equipment: 'dumbbells' or 'none', which decides the ready-made workouts
@@ -70,8 +70,8 @@ export function lastTime(sessions, exerciseId, beforeKey) {
     .sort()
     .pop()
   if (!key) return null
-  const { sets, kg, feel } = sessions[key]
-  return { key, sets: sets[exerciseId], kg: kg?.[exerciseId] ?? DEFAULT_KG, feel: feel?.[exerciseId] }
+  const { sets, kg, feel, rate } = sessions[key]
+  return { key, sets: sets[exerciseId], kg: kg?.[exerciseId] ?? DEFAULT_KG, feel: feel?.[exerciseId] ?? rate }
 }
 
 // Downloads everything the app has saved as one JSON file.
@@ -96,7 +96,7 @@ export function checkData(b) {
   need(isObject(b) && isObject(b.sessions))
   need(Array.isArray(b.restDays) && b.restDays.length === 2 && new Set(b.restDays).size === 2 && b.restDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))
   need(Object.entries(b.sessions).every(([key, s]) => DAY.test(key) && typeof s?.workoutId === 'string' && numbers(s.kg ?? {}) &&
-    each(s.swap ?? {}, (x) => typeof x === 'string') && [undefined, null, 15, 30, 45].includes(s.minutes) && each(s.feel ?? {}, (f) => typeof f === 'string') && each(s.sets, (sets) => Array.isArray(sets) && sets.every((r) => r === null || Number.isFinite(r)))))
+    each(s.swap ?? {}, (x) => typeof x === 'string') && [undefined, null, 15, 30, 45].includes(s.minutes) && [undefined, null, 'easy', 'right', 'hard'].includes(s.rate) && each(s.feel ?? {}, (f) => typeof f === 'string') && each(s.sets, (sets) => Array.isArray(sets) && sets.every((r) => r === null || Number.isFinite(r)))))
   // Older backups have none of these.
   const d = { ...EMPTY, ...b }
   need(d.week === null || (Array.isArray(d.week) && d.week.length === 7 && d.week.every((x) => typeof x === 'string')))
