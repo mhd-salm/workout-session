@@ -4,17 +4,18 @@ import { REASONS, mainMuscles, swapsFor } from './swaps'
 import { NAMES } from './tension'
 
 // One tap to move to a harder or easier version for good.
-export function Offer({ ex, lib, level, taken, swap }) {
-  const [to] = swapsFor(lib, ex, level, taken)
+export function Offer({ ex, lib, level, taken, sore, swap }) {
+  // Something standing in for today only is not worth changing the plan for.
+  const [to] = ex.insteadOf || ex.extra ? [] : swapsFor(lib, ex, level, taken, sore)
   return to ? <button onClick={() => swap(ex, to.id, true)}>Switch to {to.name.toLowerCase()}</button> : null
 }
 
 // Offers another exercise for the same muscles, for today or for good.
-export default function Swap({ ex, lib, taken, swap }) {
+export default function Swap({ ex, lib, taken, sore, swap }) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState(null)
   const [always, setAlways] = useState(false)
-  const options = reason ? swapsFor(lib, ex, reason, taken) : []
+  const options = reason ? swapsFor(lib, ex, reason, taken, sore) : []
   return (
     <div className="swapper">
       <div className="pair">

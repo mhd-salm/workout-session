@@ -1,4 +1,5 @@
 // Works out progress from the saved log.
+import { pastOf } from './adapt.js'
 import { countDone, dateKey, fromKey, lastTime, sessionDone, weekOf, weekday } from './store.js'
 import { DEFAULT_KG } from './plan.js'
 import { NAMES, musclesOf, peakOf } from './tension.js'
@@ -91,8 +92,9 @@ export function weekReport(data, lib, day) {
   })
   const muscles = musclesBetween(data, lib, week[0], week[6])
   const low = Object.keys(NAMES).map((m) => ({ m, sets: Math.round(muscles[m] ?? 0) })).filter((x) => x.sets < 10).sort((a, b) => a.sets - b.sets)
+  const usual = pastOf(data).sessions
   // Changes worth making first, then plain encouragement to add reps.
-  const aims = exercises.map((ex) => ({ ex, tip: advice(ex, lastTime(data.sessions, ex.id, '9999')) })).filter((x) => x.tip).sort((a, b) => !!(b.tip.kg || b.tip.sets || b.tip.harder) - !!(a.tip.kg || a.tip.sets || a.tip.harder)).slice(0, 3)
+  const aims = exercises.map((ex) => ({ ex, tip: advice(ex, lastTime(usual, ex.id, '9999')) })).filter((x) => x.tip).sort((a, b) => !!(b.tip.kg || b.tip.sets || b.tip.harder) - !!(a.tip.kg || a.tip.sets || a.tip.harder)).slice(0, 3)
   return { from: week[0], to: week[6], done: did(week).length, planned: Math.max(planned, did(week).length), sets: sum(week, (k) => sessionDone(data.sessions[k])), kg: sum(week, (k) => volume(data, lib, k)), kgBefore: sum(before, (k) => volume(data, lib, k)), stronger, low, aims }
 }
 export { days as trainedDays }

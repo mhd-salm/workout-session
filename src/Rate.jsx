@@ -12,8 +12,10 @@ const WHY = {
 // Asks how the whole workout felt, then shows what that changes.
 export default function Rate({ workout, session, past, lib, setRate }) {
   const rate = session?.rate
-  const next = !rate ? [] : workout.exercises.filter((ex) => countDone(session.sets[ex.id])).map((x) => {
-    const ex = adapt(lib.exercise(x.id), past, LATER), tip = advice(ex, lastTime(past.sessions, ex.id, LATER))
+  // An easy week does not count towards later goals.
+  const light = workout.exercises.some((ex) => ex.light)
+  const next = !rate || light ? [] : workout.exercises.filter((ex) => countDone(session.sets[ex.id])).map((x) => {
+    const ex = adapt(lib.exercise(x.id, undefined, workout.exercises.indexOf(x)), past, LATER), tip = advice(ex, lastTime(past.sessions, ex.id, LATER))
     return { ex, more: tip?.kg ? ` Try ${tip.kg} kg${ex.sure ? '' : ' if you have it'}.` : tip?.harder ? ' Ready for a harder version.' : tip?.level === 'hard' ? ' An easier version is on offer.' : '' }
   })
   return (
@@ -22,7 +24,7 @@ export default function Rate({ workout, session, past, lib, setRate }) {
         <span><b>How was the whole workout?</b></span>
         {FEELS.map(([id, label]) => <button key={id} aria-pressed={rate === id} onClick={() => setRate(id)}>{label}</button>)}
       </div>
-      <p role="status">{rate ? WHY[rate] : 'Your next workouts change to match your answer.'}</p>
+      <p role="status">{light ? 'This is an easy week, so your usual goals stay as they were.' : rate ? WHY[rate] : 'Your next workouts change to match your answer.'}</p>
       {next.length > 0 && (
         <details>
           <summary>See what is next</summary>

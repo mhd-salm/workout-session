@@ -55,7 +55,7 @@ export function dayWorkout(lib, session, workoutId, past) {
   // Moves that load a sore joint make way for a gentler one, or are left out when there is none.
   const sore = past ? Object.keys(past.sore ?? {}).filter((j) => past.sore[j] <= past.day) : [], used = whole.exercises.map((ex) => ex.id)
   const gentle = new Map(whole.exercises.filter((ex) => !session?.swap?.[ex.id] && loadsAny(ex.figure, sore)).map((ex) => {
-    const to = swapsFor(lib, ex, 'hurts', used).find((x) => !loadsAny(x.figure, sore))?.id ?? null
+    const to = swapsFor(lib, ex, 'hurts', used, sore)[0]?.id ?? null
     if (to) used.push(to)
     return [ex.id, to]
   }))
@@ -73,8 +73,10 @@ export function dayWorkout(lib, session, workoutId, past) {
     const sets = Math.max(1, own.sets - before)
     return [{ ...other, slot: ex.id, insteadOf: own.name, calm, sets, fullSets: sets }]
   }).filter((ex, i, all) => all.findIndex((x) => x.id === ex.id) === i) // the same exercise only once
+  // Sets logged today for something no longer planned, after a change to the plan or the workout, stay in view.
+  for (const id of Object.keys(session?.sets ?? {})) if (countDone(logged(id)) && !exercises.some((x) => x.id === id)) { const ex = get(id); if (ex) exercises.push({ ...ex, slot: id, extra: true, sets: countDone(logged(id)), fullSets: countDone(logged(id)) }) }
   // `taken` is everything planned or shown, which a swap should not offer again.
-  return { ...w, calmed: gentle.size, full: minutesOf(whole), taken: [...new Set([...whole.exercises, ...exercises].map((ex) => ex.id))], exercises: exercises.map((ex) => ({ ...ex, sets: Math.max(ex.sets, (logged(ex.id) ?? []).findLastIndex((r) => r != null) + 1) })) }
+  return { ...w, sore, calmed: gentle.size, full: minutesOf(whole), taken: [...new Set([...whole.exercises, ...exercises].map((ex) => ex.id))], exercises: exercises.map((ex) => ({ ...ex, sets: Math.max(ex.sets, (logged(ex.id) ?? []).findLastIndex((r) => r != null) + 1) })) }
 }
 
 // The oldest workout skipped in the last six days, as { key, id }, or null. Doing it on another day counts, so

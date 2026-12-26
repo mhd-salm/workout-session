@@ -53,26 +53,29 @@ export default function App() {
   )
 }
 
-function useToday() {
+// `hold` keeps the same day, so a guided workout past midnight stays in one piece.
+function useToday(hold) {
   const [today, setToday] = useState(() => dateKey(new Date()))
   useEffect(() => {
+    if (hold) return
     const check = () => setToday(dateKey(new Date()))
+    check()
     const id = setInterval(check, 30000)
     document.addEventListener('visibilitychange', check)
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', check) }
-  }, [])
+  }, [hold])
   return today
 }
 
 function Workout({ data, setData, openPlan, stopTimer, startRest, startWork }) {
-  const today = useToday()
+  const [guiding, setGuiding] = useState(false)
+  const today = useToday(guiding)
   const [picked, setPicked] = useState(null)
   const selected = picked ?? today
   const date = fromKey(selected)
   // Sets follow the stage of the plan on the day shown.
   const lib = useMemo(() => library(data, stageOn(data.plan, selected)), [data, selected])
   const isFuture = selected > today
-  const [guiding, setGuiding] = useState(false)
 
   const idFor = (key) => data.sessions[key]?.workoutId ?? lib.week[weekday(fromKey(key))]
   const workoutId = idFor(selected)
@@ -253,8 +256,8 @@ function ExerciseList({ workout, session, sessions, dayKey, readOnly, lib, swap,
         <Exercise key={ex.id} startWork={startWork} ex={ex} addSet={(n) => addSet(ex, n)} feel={session?.feel?.[ex.id]} setKg={(kg) => setKg(ex.id, kg)} setFeel={(f) => setFeel(ex.id, f)} sets={session?.sets[ex.id]} last={lastTime(sessions, ex.id, dayKey)}
           open={open === ex.id} onToggle={() => setOpen(open === ex.id ? null : ex.id)}
           readOnly={readOnly} log={(i, reps) => log(ex, i, reps)}
-          offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} swap={(from, to, always) => { swap(from, to, always); setOpen(to) }} />}
-          swapper={!readOnly && <Swap ex={ex} lib={lib} taken={workout.taken} swap={(from, to, always) => { swap(from, to, always); setOpen(to ?? from.slot) }} />} />
+          offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} sore={workout.sore} swap={(from, to, always) => { swap(from, to, always); setOpen(to) }} />}
+          swapper={!readOnly && !ex.extra && <Swap ex={ex} lib={lib} taken={workout.taken} sore={workout.sore} swap={(from, to, always) => { swap(from, to, always); setOpen(to ?? from.slot) }} />} />
       ))}
     </ol>
   )

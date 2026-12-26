@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { daysBetween, lightOn } from './adapt'
+import { daysBetween, endEasy, lightOn } from './adapt'
 import { proteinFor } from './coach'
 import { DAYS } from './plan'
 import { change, dateKey, fromKey, weekday } from './store'
@@ -32,7 +32,7 @@ export function EasyWeek({ data, setData, today }) {
     return (
       <section className="panel checkin">
         <p><b>Easy week, {left} {left === 1 ? 'day' : 'days'} left.</b> About half the sets and fewer reps. Your usual numbers come back after it.</p>
-        <button className="plain" onClick={() => set((d) => ({ easyFrom: d.easyFrom.filter((f) => f !== from), easyAsked: today }))}>End it now</button>
+        <button className="plain" onClick={() => set((d) => endEasy(d, today))}>End it now</button>
       </section>
     )
   }

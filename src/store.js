@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { DEFAULT_KG, DEFAULT_REST, EQUIPMENT, EXERCISE_IDS, PRESETS, STAGE_IDS } from './plan.js'
 
 const KEY = 'gym.v1'
-// What the person can change about the programme. These travel together, newest wins.
+// What the person can change about the programme. The newest of each wins.
 const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00', plan: null, owned: [], sore: {}, easyFrom: [], easyAsked: null, voice: false }
-const EMPTY = { ...SETTINGS, settingsAt: 0, sessions: {}, body: {}, protein: {} }
+const EMPTY = { ...SETTINGS, settingsAt: 0, stamps: null, sessions: {}, body: {}, protein: {} }
 
-// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, swap: { plannedId: exerciseId }, minutes: 15 | 30 | 45, feel: { exerciseId: 'easy' | 'right' | 'hard' }, rate: the same for the whole workout, cooled } }
+// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, swap: { plannedId: exerciseId }, minutes: 15 | 30 | 45, feel: { exerciseId: 'easy' | 'right' | 'hard' }, rate: the same for the whole workout, cooled, light: true when done in an easy week that was ended early } }
 // body:     { 'YYYY-MM-DD': { at, height, weight, waist, chest, arm, thigh } }
 // week:     seven workout ids or 'rest', Monday first; null follows restDays
 // equipment: 'dumbbells' or 'none', which decides the ready-made workouts
@@ -20,10 +20,14 @@ const EMPTY = { ...SETTINGS, settingsAt: 0, sessions: {}, body: {}, protein: {} 
 // protein:  { 'YYYY-MM-DD': { at, ok } }, whether that day had enough
 // workouts: { id: { name, items: [exerciseId], warm, gone } }, changes to built-in ones or new ones
 // plan:     null, or { age: 'under18' | 'adult' | 'over64', lower, goal, stages: [{ id, from, weight }] }, the personal plan in coach.js
-// `at` and `settingsAt` say when something was last changed, so two devices can be combined.
+// `at`, `settingsAt` and `stamps` (one time per setting, null before the first change) say when something was last changed, so two devices can be combined.
 
 // Changes to settings go through here, so they are stamped.
-export const change = (setData) => (fn) => setData((d) => ({ ...d, ...fn(d), settingsAt: Date.now() }))
+export const change = (setData) => (fn) => setData((d) => {
+  const next = fn(d), now = Date.now()
+  return { ...d, ...next, settingsAt: now, stamps: Object.fromEntries(Object.keys(SETTINGS).map((k) => [k, k in next ? now : stampOf(d, k)])) }
+})
+const stampOf = (d, key) => d.stamps?.[key] ?? d.settingsAt ?? 0
 
 function load() {
   try {
@@ -108,7 +112,7 @@ export function checkData(b) {
   const weight = (x) => Number.isFinite(x) && x > 0 && x <= 200
   need(Object.hasOwn(EQUIPMENT, d.equipment) && PRESETS.includes(d.dumbbell) && each(d.kg, weight) && each(d.moreSets, (m) => isObject(m) && weight(m.kg) && Number.isInteger(m.sets) && m.sets > 0))
   const day = (x) => typeof x === 'string' && DAY.test(x)
-  need(Array.isArray(d.owned) && d.owned.every((kg, i) => PRESETS.includes(kg) && (i === 0 || kg > d.owned[i - 1])) && each(d.sore, day) && Array.isArray(d.easyFrom) && d.easyFrom.every(day) && (d.easyAsked === null || day(d.easyAsked)) && typeof d.voice === 'boolean')
+  need(Array.isArray(d.owned) && d.owned.every((kg, i) => PRESETS.includes(kg) && (i === 0 || kg > d.owned[i - 1])) && each(d.sore, day) && Array.isArray(d.easyFrom) && d.easyFrom.every(day) && (d.easyAsked === null || day(d.easyAsked)) && typeof d.voice === 'boolean' && (d.stamps === null || numbers(d.stamps)))
   need(Object.keys(d.protein).every(day) && each(d.protein, (p) => isObject(p) && Number.isFinite(p.at) && typeof p.ok === 'boolean'))
   need( Number.isFinite(d.settingsAt) && /^\d{2}:\d{2}$/.test(d.remindAt))
   need(Object.keys(d.body).every((k) => DAY.test(k)) && each(d.body, numbers))
@@ -143,6 +147,10 @@ export function mergeBackup(ours, theirs) {
   const protein = { ...ours.protein }
   for (const [key, p] of Object.entries(theirs.protein ?? {})) if (!protein[key] || p.at > protein[key].at) protein[key] = p
   const fresh = !ours.settingsAt && Object.values(ours.sessions).every((s) => sessionDone(s) === 0)
-  const from = theirs.settingsAt > ours.settingsAt || fresh ? theirs : ours
-  return { ...ours, ...Object.fromEntries(Object.keys(SETTINGS).map((k) => [k, from[k]])), settingsAt: from.settingsAt, sessions, body, protein }
+  const keys = Object.keys(SETTINGS), from = (k) => (fresh || stampOf(theirs, k) > stampOf(ours, k) ? theirs : ours)
+  return {
+    ...ours, ...Object.fromEntries(keys.map((k) => [k, from(k)[k] ?? SETTINGS[k]])), sessions, body, protein,
+    settingsAt: fresh ? theirs.settingsAt : Math.max(ours.settingsAt, theirs.settingsAt),
+    stamps: ours.stamps || theirs.stamps ? Object.fromEntries(keys.map((k) => [k, stampOf(from(k), k)])) : null,
+  }
 }

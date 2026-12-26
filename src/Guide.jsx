@@ -212,8 +212,8 @@ export default function Guide({ workout, session, past, dayKey, lib, voice, acti
             ) : (
               <Work say={say} key={`${ex.id}-${index}-${ex.kg}`} ex={ex} index={index} last={lastTime(past.sessions, ex.id, dayKey)} log={log} setKg={setKg} addSet={addSet}
                 skip={() => setSkipped([...skipped, ex.slot])}
-                offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} swap={swap} />}
-                swapper={<Swap key={ex.id} ex={ex} lib={lib} taken={workout.taken} swap={swap} />} />
+                offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} sore={workout.sore} swap={swap} />}
+                swapper={<Swap key={ex.id} ex={ex} lib={lib} taken={workout.taken} sore={workout.sore} swap={swap} />} />
             )}
           </div>
         </>

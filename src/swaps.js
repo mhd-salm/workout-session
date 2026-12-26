@@ -68,10 +68,10 @@ export const loadsAny = (figure, joints) => joints.some((j) => LOADS[j]?.[1].inc
 
 export const REASONS = [['hard', 'Too hard'], ['easy', 'Too easy'], ['hurts', 'It hurts']]
 
-// The moves to offer instead of `ex`, leaving out `taken` ones that are already in the workout.
-export function swapsFor(lib, ex, reason, taken = []) {
+// The moves to offer instead of `ex`, leaving out `taken` ones that are already in the workout and any that load a `sore` joint.
+export function swapsFor(lib, ex, reason, taken = [], sore = []) {
   const ids = SWAPS[ex.figure]?.[REASONS.findIndex(([id]) => id === reason)] ?? [] // an own exercise without a figure has none
-  return ids.filter((id) => !taken.includes(id)).map((id) => lib.exercise(id)).filter((x) => x && lib.possible.some((p) => p.id === x.id))
+  return ids.filter((id) => !taken.includes(id) && !loadsAny(id, sore)).map((id) => lib.exercise(id)).filter((x) => x && lib.possible.some((p) => p.id === x.id))
 }
 export { SWAPS }
 export const mainMuscles = (figure) => { const all = musclesOf(figure), main = all.filter((m) => peakOf(figure, m) >= 0.8); return main.length ? main : all.slice(0, 1) }

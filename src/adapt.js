@@ -24,8 +24,14 @@ export const lightOn = (easyFrom, day) => easyFrom.some((from) => day >= from &&
 
 // What `adapt` goes by. Easy weeks are left out of the log, so the numbers pick up where they were.
 export function pastOf({ sessions, easyFrom = [], sore = {} }) {
-  const kept = Object.entries(sessions).filter(([k]) => !lightOn(easyFrom, k))
+  const kept = Object.entries(sessions).filter(([k, s]) => !s.light && !lightOn(easyFrom, k))
   return { sessions: Object.fromEntries(kept), trained: Object.keys(sessions).filter((k) => Object.values(sessions[k].sets).some(countDone)).sort(), easyFrom, sore }
+}
+// Stops an easy week early. What was done in it stays marked, so it never lowers later goals.
+export function endEasy({ sessions, easyFrom }, today) {
+  const from = easyFrom.findLast((f) => lightOn([f], today))
+  const marked = Object.entries(sessions).map(([k, s]) => [k, k <= today && lightOn([from], k) && Object.values(s.sets).some(countDone) ? { ...s, light: true, at: Date.now() } : s])
+  return { easyFrom: easyFrom.filter((f) => f !== from), easyAsked: today, sessions: Object.fromEntries(marked) }
 }
 const BREAK = 14, LONG = 28 // days without any workout
 // The longest stretch without training between two days.
