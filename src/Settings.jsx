@@ -53,7 +53,7 @@ export default function Settings({ data, setData, lib }) {
           <div className="gear" role="group" aria-label="Your equipment">
             {[['dumbbells', 'Dumbbells'], ['none', 'No equipment']].map(([id, name]) => <button key={id} aria-pressed={data.equipment === id} onClick={() => equip(id)}>{name}</button>)}
           </div>
-          <p>{bare ? 'Five days that work your whole body using only the floor, a wall and a solid door frame. A mat or towel makes it more comfortable.' : 'Five days with two dumbbells, plus a few moves with no weight. Some moves also use a sturdy chair.'}</p>
+          <p>{bare ? 'Five days that work your whole body using only the floor, a wall, a solid door frame and a small towel. A mat makes it more comfortable.' : 'Five days with two dumbbells, plus a few moves with no weight. Some moves also use a sturdy chair.'}</p>
           <p>Changes you make in Plan are kept for each choice.</p>
         </section>
 

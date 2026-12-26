@@ -42,6 +42,10 @@ const LEVELS = {
   bodyCalf: { calves: [0.35, 0.8, 1], glutes: 0.25, abs: 0.2 },
   wallSit: { quads: 0.95, glutes: 0.45, hamstrings: 0.3, innerThighs: 0.35, calves: 0.25 },
   bodySplit: { quads: [0.35, 0.7, 0.95], glutes: [0.25, 0.6, 0.9], hamstrings: [0.15, 0.35, 0.5], innerThighs: [0.2, 0.35, 0.45], abs: 0.35 },
+  crunch: { abs: [0.3, 0.8, 1], obliques: [0.2, 0.45, 0.6] },
+  reverseCrunch: { abs: [0.35, 0.8, 1], obliques: [0.25, 0.5, 0.65], quads: 0.3 },
+  slideCurl: { hamstrings: [0.95, 1, 0.75], glutes: [0.45, 0.5, 0.65], calves: 0.4, lowerBack: 0.35 },
+  sideLunge: { glutes: [0.1, 0.6, 0.9], innerThighs: [0.2, 0.6, 0.9], quads: [0.15, 0.6, 0.85], hamstrings: [0.1, 0.3, 0.4], abs: 0.3 },
   bodyBridge: { glutes: [0.2, 0.65, 0.95], hamstrings: [0.3, 0.55, 0.7], abs: 0.35, lowerBack: [0.1, 0.3, 0.4] },
 
   march: { quads: [0.2, 0.6, 0.8], abs: [0.2, 0.45, 0.6], shoulders: 0.25, calves: 0.4 },
@@ -64,7 +68,7 @@ const LEVELS = {
 // Moves where one side does most of the work: that side, and how much the other side still does.
 export const LEAD = {
   oneArmRow: ['R', 0.3], handCurl: ['R', 0], reverseLunge: ['L', 0.35], splitSquat: ['L', 0.35], easySplitSquat: ['R', 0.45],
-  hipThrust: ['L', 0.25], bodyBridge: ['L', 0.25], bodyLunge: ['L', 0.35], bodySplit: ['L', 0.45], bodyCalf: ['L', 0.1], oneLegHinge: ['L', 0.3], birdDog: ['L', 0.35], sidePlank: ['L', 0.35], march: ['R', 0.35], legSwing: ['R', 0.4], ankleRock: ['R', 0.4],
+  hipThrust: ['L', 0.25], bodyBridge: ['L', 0.25], sideLunge: ['L', 0.45], bodyLunge: ['L', 0.35], bodySplit: ['L', 0.45], bodyCalf: ['L', 0.1], oneLegHinge: ['L', 0.3], birdDog: ['L', 0.35], sidePlank: ['L', 0.35], march: ['R', 0.35], legSwing: ['R', 0.4], ankleRock: ['R', 0.4],
 }
 
 export const NAMES = {

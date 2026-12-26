@@ -26,7 +26,7 @@ const EXERCISES = {
   gobletSquat: { name: 'Goblet squat', load: 'single', sets: 4, reps: [12, 25], rest: 75, harder: 'Hold both dumbbells at your shoulders and pause at the bottom.' },
   rdl: { name: 'Romanian deadlift', load: 'pair', sets: 4, reps: [12, 20], rest: 75, harder: 'Put most of your weight on one leg, using the back foot for balance.' },
   reverseLunge: { name: 'Reverse lunge', load: 'pair', side: true, sets: 3, reps: [8, 15], rest: 75, harder: 'Stand your front foot on a low step.' },
-  calfRaise: { name: 'Calf raise', load: 'pair', sets: 4, reps: [15, 30], rest: 45, harder: 'Do them one leg at a time, holding one dumbbell.' },
+  calfRaise: { name: 'Calf raise', load: 'pair', sets: 5, reps: [15, 30], rest: 45, harder: 'Do them one leg at a time, holding one dumbbell.' },
   plank: { name: 'Plank', load: 'body', unit: 'sec', sets: 3, reps: [30, 60], rest: 45, harder: 'Lift one foot, and switch halfway.' },
 
   hammerCurl: { name: 'Hammer curl', load: 'pair', sets: 3, reps: [8, 15], rest: 60, harder: 'Pause for 2 seconds halfway up.' },
@@ -42,8 +42,8 @@ const EXERCISES = {
   pikePushUp: { name: 'Pike push-up', load: 'body', sets: 4, reps: [5, 12], rest: 90, harder: 'Take 4 seconds to lower each rep.' },
   plankReach: { name: 'Plank reach', load: 'body', side: true, sets: 3, reps: [6, 12], rest: 45, harder: 'Bring your feet closer together.' },
   mountainClimber: { name: 'Mountain climber', load: 'body', unit: 'sec', sets: 3, reps: [20, 45], rest: 45, harder: 'Go faster, keeping your hips still.' },
-  superman: { name: 'Superman', load: 'body', sets: 3, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
-  doorRow: { name: 'Door frame row', load: 'body', sets: 4, reps: [8, 20], rest: 75, harder: 'Walk your feet further forward so you lean back more.' },
+  superman: { name: 'Superman', load: 'body', sets: 4, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
+  doorRow: { name: 'Door frame row', load: 'body', sets: 5, reps: [8, 20], rest: 75, harder: 'Walk your feet further forward so you lean back more.' },
   handCurl: { name: 'Hand-resisted curl', load: 'body', side: true, sets: 4, reps: [8, 15], rest: 45, harder: 'Push down harder with the top hand, or lower for 4 seconds.' },
   proneRow: { name: 'Floor pull-down', load: 'body', sets: 4, reps: [10, 20], rest: 45, harder: 'Hold the squeeze for 3 seconds.' },
   snowAngel: { name: 'Reverse snow angel', load: 'body', sets: 4, reps: [8, 15], rest: 45, harder: 'Take 4 seconds each way.' },
@@ -51,12 +51,16 @@ const EXERCISES = {
   bodySquat: { name: 'Bodyweight squat', load: 'body', sets: 4, reps: [15, 30], rest: 60, harder: 'Take 4 seconds down and pause for 2 at the bottom.' },
   bodyLunge: { name: 'Reverse lunge, no weight', load: 'body', side: true, sets: 3, reps: [10, 20], rest: 60, harder: 'Pause for 2 seconds at the bottom.' },
   oneLegHinge: { name: 'One-leg hinge', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
-  bodyCalf: { name: 'One-leg calf raise', load: 'body', side: true, sets: 4, reps: [10, 25], rest: 45, harder: 'Hold the top for 3 seconds.' },
+  bodyCalf: { name: 'One-leg calf raise', load: 'body', side: true, sets: 5, reps: [10, 25], rest: 45, harder: 'Hold the top for 3 seconds.' },
   wallSit: { name: 'Wall sit', load: 'body', unit: 'sec', sets: 3, reps: [30, 60], rest: 60, harder: 'Lift one heel, and switch halfway.' },
   bodySplit: { name: 'Split squat, no weight', load: 'body', side: true, sets: 4, reps: [8, 20], rest: 60, harder: 'Pause for 2 seconds at the bottom.' },
+  crunch: { name: 'Crunch', load: 'body', sets: 4, reps: [12, 25], rest: 45, harder: 'Hold a dumbbell or a full water bottle on your chest.' },
+  reverseCrunch: { name: 'Reverse crunch', load: 'body', sets: 4, reps: [8, 20], rest: 45, harder: 'Take 4 seconds to lower each rep, with your legs a little straighter.' },
+  slideCurl: { name: 'Sliding leg curl', load: 'body', sets: 3, reps: [6, 15], rest: 60, harder: 'Take 4 seconds to slide out, then try one leg at a time.' },
+  sideLunge: { name: 'Side lunge', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 60, harder: 'Hold a dumbbell or a full bottle at your chest.' },
   bodyBridge: { name: 'One-leg bridge, no weight', load: 'body', side: true, sets: 3, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
   deadBug: { name: 'Dead bug', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 45, harder: 'Hold each rep at the bottom for 3 seconds.' },
-  sidePlank: { name: 'Side plank', load: 'body', unit: 'sec', side: true, sets: 2, reps: [20, 45], rest: 45, harder: 'Raise your top leg.' },
+  sidePlank: { name: 'Side plank', load: 'body', unit: 'sec', side: true, sets: 3, reps: [20, 45], rest: 45, harder: 'Raise your top leg.' },
 }
 
 // About 5 minutes before each workout: raise your heart rate, loosen the joints
@@ -99,18 +103,18 @@ const workout = (id, name, focus, ids) => ({
 export const WORKOUTS = [
   workout('push', 'Push', 'Chest, shoulders, triceps', ['floorPress', 'shoulderPress', 'pushUp', 'squeezePress', 'overheadExtension']),
   workout('pull', 'Pull', 'Back, rear shoulders, biceps', ['oneArmRow', 'bentRow', 'pullover', 'reverseFly', 'curl']),
-  workout('legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['gobletSquat', 'rdl', 'reverseLunge', 'calfRaise', 'plank']),
+  workout('legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['gobletSquat', 'rdl', 'reverseLunge', 'calfRaise', 'reverseCrunch', 'sidePlank']),
   workout('upper', 'Upper body', 'A bit of everything above the waist', ['shoulderPress', 'oneArmRow', 'floorPress', 'hammerCurl', 'closePushUp']),
-  workout('lower', 'Lower body and core', 'One leg at a time, glutes, abs', ['splitSquat', 'hipThrust', 'sumoSquat', 'calfRaise', 'deadBug', 'sidePlank']),
+  workout('lower', 'Lower body and core', 'Glutes, hamstrings, inner thighs, abs', ['splitSquat', 'sumoSquat', 'slideCurl', 'sideLunge', 'calfRaise', 'crunch', 'sidePlank']),
 ]
 
 // The same five days with nothing but a floor, a wall and a door frame. Kept in the same order as above.
 const NO_EQUIPMENT = [
   workout('free-push', 'Push', 'Chest, shoulders, triceps', ['pushUp', 'pikePushUp', 'widePushUp', 'closePushUp', 'plankReach']),
   workout('free-pull', 'Pull', 'Back, rear shoulders, biceps', ['doorRow', 'proneRow', 'handCurl', 'reverseFly', 'superman']),
-  workout('free-legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['bodySquat', 'bodyLunge', 'oneLegHinge', 'bodyCalf', 'plank']),
+  workout('free-legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['bodySquat', 'sideLunge', 'oneLegHinge', 'bodyCalf', 'reverseCrunch', 'sidePlank']),
   workout('free-upper', 'Upper body', 'A bit of everything above the waist', ['pikePushUp', 'doorRow', 'pushUp', 'handCurl', 'mountainClimber']),
-  workout('free-lower', 'Lower body and core', 'One leg at a time, glutes, abs', ['bodySplit', 'bodyBridge', 'wallSit', 'bodyCalf', 'deadBug', 'sidePlank']),
+  workout('free-lower', 'Lower body and core', 'Glutes, hamstrings, inner thighs, abs', ['bodySplit', 'slideCurl', 'sideLunge', 'bodyCalf', 'crunch', 'sidePlank']),
 ]
 export const EQUIPMENT = { dumbbells: WORKOUTS, none: NO_EQUIPMENT }
 const BUILT_IN = [...WORKOUTS, ...NO_EQUIPMENT]

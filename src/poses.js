@@ -6,7 +6,7 @@
 // `order` gives a limb its own part of the movement, so a foot can land before the hips finish.
 // `b` only lists what changes from `a`. For limbs, z always means "outwards".
 //
-//   hip      [x, y] of the middle of the hips
+//   hip      [x, y] of the middle of the hips, and z when they move sideways
 //   torso    angle of the spine: 90 upright, 0 face down, 180 lying on the back
 //   line     straight-body positions on the toes: height of the shoulders
 //   arm/leg  both sides; armR, armL, legR, legL override one side
@@ -216,6 +216,19 @@ export const POSES = {
     a: { ...supine, head: 0, legL: { ball: [49, 9, 0, 0] }, legR: { u: [48, 0], f: [44, 0] }, arm: { u: [-7, 12], f: [-1, 8], grip: 'down' } },
     b: { hip: [-4.6, 31.7], torso: 205, head: -36, legR: { u: [24, 0], f: [22, 0] } } },
 
+  crunch: { view: 20,
+    a: { ...supine, leg: { ball: [45, 11, 0, 0] }, arm: { u: [27, 8], f: [33, 2], grip: 'fist' } },
+    b: { torso: 158, bend: -11, head: 14, arm: { u: [19, 6], f: [33, 0] } } },
+  reverseCrunch: { view: 20,
+    a: { ...supine, leg: { u: [92, 2], f: [8, 0] }, arm: { u: [-7, 14], f: [-1, 10], grip: 'down' } },
+    b: { hip: [-6, 26], torso: 196.5, bend: -5, head: -23, leg: { u: [134, 3], f: [42, 0] } } },
+  slideCurl: { view: 15,
+    a: { hip: [-1, 17], torso: 188, head: -12, leg: { at: [79, 8, 11], pole: [1, 1, 0], toe: 78 }, arm: { u: [-7, 14], f: [-1, 10], grip: 'down' } },
+    b: { hip: [-4.6, 31.7], torso: 205, head: -36, leg: { at: [38, 8, 11], toe: 58 } } },
+  sideLunge: { view: 65,
+    a: { hip: [0, 80, 0], torso: 88, leg: { ball: [13, 52, 0, 10], pole: [1, 0, 0.25] }, arm: { u: [-60, 2], f: [40, -34], grip: 'fist' } },
+    b: { hip: [-13, 51, -28], torso: 62, arm: { u: [-34, 2], f: [44, -34] } } },
+
   // Stands still for the weekly body map.
   bodyMap: { view: 60, hold: true, a: { ...stand, arm: { u: [-88, 16], f: [-84, 16], grip: 'fist' } }, b: {} },
 }
@@ -266,6 +279,10 @@ export const MISTAKES = {
   bodyCalf: { mark: ['kneeL'], a: { hip: [-4, 86] }, b: { hip: [2, 87], legL: { ball: [13, 6, 16, 0] } } },
   wallSit: { mark: ['kneeR', 'kneeL'], a: { hip: [0, 66], leg: { ball: [34, 12, 0, 5] } }, b: { hip: [0, 66], leg: { ball: [34, 12, 0, 5] } } },
   bodySplit: { mark: ['kneeL'], a: {}, b: { torso: 66, legL: { pole: [1, 0, -0.4] } } },
+  crunch: { mark: ['neck'], a: { head: 8 }, b: { torso: 168, bend: -4, head: 48 } },
+  reverseCrunch: { ...arched, a: { bend: 8, leg: { u: [60, 2], f: [-6, 0] } }, b: { hip: [0, 12], torso: 180, bend: 5, head: 0, leg: { u: [112, 3], f: [20, 0] } } },
+  slideCurl: { mark: ['hips'], a: { hip: [-1, 11.5], torso: 181, head: 0 }, b: { hip: [2, 14], torso: 184, head: -6 } },
+  sideLunge: { mark: ['kneeL'], a: {}, b: { torso: 48, bend: -7, legL: { pole: [1, 0, -0.45] } } },
   bodyBridge: { ...arched, a: {}, b: { hip: [-5, 34], torso: 207.6, bend: 5, head: -46 } },
 }
 
@@ -356,7 +373,7 @@ export function solve(id, t, { mirrored = false, sway = [0, 0], swing = 0, wrong
     const a = rad(k.torso)
     up = new V(Math.cos(a), Math.sin(a), 0)
     front = new V(Math.sin(a), -Math.cos(a), 0)
-    hip = new V(k.hip[0] + sway[0], k.hip[1], sway[1])
+    hip = new V(k.hip[0] + sway[0], k.hip[1], (k.hip[2] ?? 0) + sway[1])
     if (def.orbit) {
       // The hips draw a circle while the feet and shoulders stay put.
       const shoulders = hip.clone().addScaledVector(up, LEN.torso)

@@ -2,7 +2,7 @@
 
 A five-day home workout plan for two dumbbells or no equipment at all, with 3D figures showing how to do each exercise.
 
-- A warm-up and five or six exercises for each training day. Choose the workout for each day, change what is in it, or add your own
+- A warm-up and five to seven exercises for each training day. Choose the workout for each day, change what is in it, or add your own
 - 3D figures that show which muscles are under tension at each moment (estimates, not measurements)
 - A guided mode that walks through the warm-up, sets and rests one screen at a time
 - Swaps when an exercise is too hard, too easy or hurts, and 15, 30 or 45 minute versions of each workout
