@@ -265,3 +265,47 @@ progress::-moz-progress-bar { background: var(--green); }
 .warmup .tension li { border: 0; }
 .warmup .demo figcaption b { max-width: none; text-align: left; }
 .credit { padding: 1rem 0; color: var(--soft); }
+
+.go { width: 100%; margin-bottom: .75rem; font-size: 1.125rem; background: var(--green); }
+.times { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: .5rem; margin-bottom: .75rem; }
+.times button, .option { min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.times [aria-pressed='true'], .swapper [aria-pressed='true'] { background: var(--tint); border-color: var(--green); }
+.swapper { display: grid; gap: .625rem; }
+.option { display: grid; padding: .625rem .875rem; text-align: left; }
+.option b { font-weight: 600; }
+.option span { color: var(--soft); font-size: .9375rem; }
+
+.guide { width: 100%; max-width: none; height: 100dvh; max-height: none; padding: .75rem 1rem calc(1rem + env(safe-area-inset-bottom)); border: 0; background: var(--card); color: var(--ink); overflow: auto; }
+.guide[open] { display: grid; grid-template-rows: auto auto minmax(13rem, 1fr) auto; gap: .625rem; }
+.guide > * { width: 100%; max-width: 40rem; margin: 0 auto; }
+.guide-top { display: flex; align-items: center; gap: .75rem; font-variant-numeric: tabular-nums; }
+.guide-top button { width: 44px; height: 44px; font-size: 1.25rem; }
+.guide header p, .guide .hint { color: var(--soft); }
+.guide h2 { font-size: 2.25rem; }
+.guide .demo { grid-template-rows: 1fr; min-height: 0; }
+.guide .stage, .guide .demo-loading { height: 100%; min-height: 13rem; }
+.guide .stage canvas { position: absolute; inset: 0; }
+.guide-foot { display: grid; gap: .625rem; }
+.guide-foot > .log { height: 60px; font-size: 1.25rem; background: var(--green); }
+.guide-foot .pair .log { height: 48px; }
+.guide .big { font: 600 1.75rem/1.1 var(--display); }
+.guide details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.count-big { display: flex; align-items: baseline; gap: 1rem; }
+.count-big b { font: 600 4.5rem/1 var(--display); font-variant-numeric: tabular-nums; color: var(--green); }
+.count-big span { font-size: 1.25rem; }
+.stepper.large button { height: 60px; font-size: 1.75rem; }
+.stepper.large { grid-template-columns: 64px 1fr 64px; }
+.stepper.large b { font-size: 2.5rem; }
+.guide-end { display: grid; gap: 1rem; grid-row: 2 / -1; align-content: center; }
+.pager { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
+.pager button { padding: 0; }
+.pager button:disabled { opacity: .35; cursor: default; }
+.panel h3 { font-size: 1rem; font-weight: 600; margin-bottom: -.5rem; }
+.wins, .steps { display: grid; gap: .5rem; }
+.wins li { display: grid; }
+.wins b { font-weight: 600; }
+.wins span { color: var(--soft); font-size: .9375rem; }
+.row { display: flex; gap: .625rem; }
+.row > * { flex: 1; }
+.guide details[open] > * + * { margin-top: .625rem; }
+body:has(.guide[open]) { overflow: hidden; }

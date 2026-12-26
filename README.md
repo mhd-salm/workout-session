@@ -4,6 +4,10 @@ A five-day home workout plan for two dumbbells or no equipment at all, with 3D f
 
 - A warm-up and five or six exercises for each training day. Choose the workout for each day, change what is in it, or add your own
 - 3D figures that show which muscles are under tension at each moment (estimates, not measurements)
+- A guided mode that walks through the warm-up, sets and rests one screen at a time
+- Swaps when an exercise is too hard, too easy or hurts, and 15, 30 or 45 minute versions of each workout
+- A weekly summary with new bests, missed muscles and what to aim for next
+- Installs like an app and works without internet after the first visit
 - Set and weight logging, a rest timer, a countdown for timed steps, and advice on when to add weight
 - Dumbbell presets from 2 to 30 kg. Sets and reps adjust to the weight you pick
 - Progress: a weekly body map, records, charts, body measurements and photos
@@ -34,6 +38,7 @@ Then sign in from History with an emailed link.
 - `src/plan.js`: exercises, sets, reps and warm-ups
 - `src/forms.js`: technique tips
 - `src/poses.js`: 3D positions
+- `src/swaps.js`: what to offer instead of each exercise
 - `src/coach.js`: the personal plan and its limits
 - `src/tension.js`: how hard each muscle works through a move
 - `src/body.js`, `src/body.bin`: the 3D person, built by `tools/build-body.mjs`. Adapted from [human-muscle-rig](https://github.com/robin38n/human-muscle-rig) © 2026 Robin Neubauer, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), itself adapted from [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/) © The Database Center for Life Science, CC BY 4.0

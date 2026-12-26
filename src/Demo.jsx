@@ -8,7 +8,7 @@ import { NAMES, heatColour, musclesOf, tensionAt } from './tension'
 const between = (x, low, high) => Math.min(high, Math.max(low, x))
 const PITCH = 11
 
-export default function Demo({ id, name, avoid }) {
+export default function Demo({ id, name, avoid, brief }) {
   const pose = POSES[id], shape = useContext(Shape)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const stage = useRef(null)
@@ -153,9 +153,10 @@ export default function Demo({ id, name, avoid }) {
   }, [full])
 
   if (failed) return <p className="note">This browser cannot show the 3D figure. The written steps still apply.</p>
+  // `brief` leaves only the moving figure, for the guided workout.
   return (
     <figure className={full ? 'demo full' : 'demo'}>
-      {MISTAKES[id] && (
+      {MISTAKES[id] && !brief && (
         <div className="demo-form" role="group" aria-label="Which form to show">
           <button aria-pressed={!wrong} onClick={() => setWrong(false)}>✓ Correct form</button>
           <button aria-pressed={wrong} onClick={() => setWrong(true)}>✕ Common mistake</button>
@@ -169,11 +170,11 @@ export default function Demo({ id, name, avoid }) {
         <div className="demo-tools">
           <button aria-label="Zoom in" onClick={() => zoom(1.3)}>+</button>
           <button aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}>−</button>
-          <button aria-label={full ? 'Close full screen' : 'Full screen'} onClick={() => setFull(!full)}>{full ? '✕' : '⛶'}</button>
+          {!brief && <button aria-label={full ? 'Close full screen' : 'Full screen'} onClick={() => setFull(!full)}>{full ? '✕' : '⛶'}</button>}
         </div>
       </div>
       {wrong && <p className="mistake"><b>Avoid:</b> {avoid}</p>}
-      <div className="demo-controls">
+      {!brief && <><div className="demo-controls">
         {hasReps(id) && (
           <>
             <button aria-pressed={phase === 'start'} onClick={() => jump('start')}>Start</button>
@@ -195,7 +196,7 @@ export default function Demo({ id, name, avoid }) {
           ))}
         </ul>
         <small>Yellow is light, red is hardest. Estimated from how the move loads your body.</small>
-      </figcaption>
+      </figcaption></>}
     </figure>
   )
 }

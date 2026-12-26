@@ -5,6 +5,7 @@ const LEVELS = {
   floorPress: { chest: [0.95, 0.8, 0.4], triceps: [0.45, 0.7, 0.8], shoulders: [0.65, 0.5, 0.3], abs: 0.2 },
   squeezePress: { chest: [0.95, 0.9, 0.85], triceps: [0.4, 0.65, 0.75], shoulders: [0.55, 0.45, 0.3] },
   pushUp: { chest: [0.35, 0.75, 1], triceps: [0.5, 0.8, 0.7], shoulders: [0.35, 0.55, 0.75], abs: 0.5, glutes: 0.3 },
+  kneePushUp: { chest: [0.25, 0.6, 0.8], triceps: [0.35, 0.65, 0.6], shoulders: [0.25, 0.45, 0.6], abs: 0.35 },
   closePushUp: { triceps: [0.45, 0.85, 1], chest: [0.3, 0.6, 0.8], shoulders: [0.3, 0.5, 0.7], abs: 0.5 },
   shoulderPress: { shoulders: [0.7, 1, 0.6], triceps: [0.25, 0.65, 0.9], traps: [0.15, 0.4, 0.85], abs: [0.3, 0.4, 0.5] },
   overheadExtension: { triceps: [0.35, 0.85, 1], shoulders: 0.35, abs: 0.4 },

@@ -1,6 +1,26 @@
 import { PRESETS, loadText, matching } from './plan'
 import { target } from './PlanScreen'
+import { useInstall } from './install'
 import { change, countDone, dateKey, sessionDone } from './store'
+
+function Install() {
+  const { ask, installed } = useInstall()
+  if (installed) return null
+  return (
+    <section className="panel">
+      <h2>Use it like an app</h2>
+      <p>Put it on your home screen. It opens full screen, and works without internet after the first visit.</p>
+      {ask ? <button className="log" onClick={ask}>Install the app</button> : (
+        <ul className="steps">
+          <li><b>iPhone or iPad:</b> open this page in Safari, tap Share, then Add to Home Screen.</li>
+          <li><b>Android:</b> open the Chrome menu, then Install app or Add to Home screen.</li>
+          <li><b>Computer:</b> in Chrome or Edge, use the install icon in the address bar.</li>
+        </ul>
+      )}
+      <p>On an iPhone the installed app starts with an empty log. To bring yours along, export a backup from History first, then restore it in the app.</p>
+    </section>
+  )
+}
 
 export default function Settings({ data, setData, lib }) {
   const set = change(setData)
@@ -46,6 +66,8 @@ export default function Settings({ data, setData, lib }) {
           <p>Heavier dumbbells start you on fewer sets and reps. When a weight goes well, the app offers an extra set, and you decide.</p>
           <p><b>Too heavy?</b> If you can't do the lowest number of reps with good form, pick a lighter weight.</p>
         </section>}
+
+        <Install />
 
         {!bare && <section className="panel">
           <h2>Each exercise</h2>

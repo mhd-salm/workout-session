@@ -35,6 +35,9 @@ const EXERCISES = {
   splitSquat: { name: 'Bulgarian split squat', load: 'pair', side: true, sets: 3, reps: [8, 15], rest: 90, harder: 'Pause for 2 seconds at the bottom.' },
   hipThrust: { name: 'One-leg glute bridge', load: 'single', side: true, sets: 3, reps: [10, 20], rest: 60, harder: 'Hold the top for 3 seconds.' },
   sumoSquat: { name: 'Sumo squat', load: 'single', sets: 3, reps: [15, 25], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
+  kneePushUp: { name: 'Knee push-up', load: 'body', sets: 3, reps: [8, 20], rest: 60, harder: 'Take 4 seconds to lower each rep, then try full push-ups.' },
+  wallPushUp: { name: 'Wall push-up', load: 'body', sets: 3, reps: [12, 25], rest: 45, harder: 'Step your feet further from the wall, then try knee push-ups.' },
+  gluteBridge: { name: 'Glute bridge', load: 'body', sets: 3, reps: [15, 30], rest: 45, harder: 'Hold the top for 3 seconds, then try one leg.' },
   widePushUp: { name: 'Wide push-up', load: 'body', sets: 4, reps: [6, 18], rest: 60, harder: 'Pause for 2 seconds just above the floor.' },
   pikePushUp: { name: 'Pike push-up', load: 'body', sets: 4, reps: [5, 12], rest: 90, harder: 'Take 4 seconds to lower each rep.' },
   plankReach: { name: 'Plank reach', load: 'body', side: true, sets: 3, reps: [6, 12], rest: 45, harder: 'Bring your feet closer together.' },
@@ -158,7 +161,7 @@ export function library(data, stage) {
     const kg = onDay ?? data.kg[id] ?? data.dumbbell, fit = atWeight(base, kg, base.madeFor ?? DEFAULT_KG), more = data.moreSets[id]
     // `fullSets` is what the exercise builds back up to, one set at a time.
     const usual = more?.kg === kg ? Math.max(fit.sets, Math.min(more.sets, base.sets)) : fit.sets, sets = stageSets(stage, usual, base.sets, place)
-    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, kg, sets, fullSets: stage?.id === 'start' ? sets : base.sets }
+    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, usual: base.reps, kg, sets, fullSets: stage?.id === 'start' ? sets : base.sets }
   }
   const build = (id) => {
     const base = BUILT_IN.find((w) => w.id === id), mine = data.workouts[id]

@@ -3,13 +3,17 @@ import { CheckIn } from './PersonalPlan'
 import { cloudReady, useCloud } from './cloud'
 import { stageOn } from './coach'
 import { FORMS } from './forms'
+import Guide from './Guide'
 import { DAYS, DEFAULT_KG, heavier, library, lighter, loadText } from './plan'
 import Plan, { target } from './PlanScreen'
 import Progress from './Progress'
 import Settings from './Settings'
 import { Shape, measuresAt, shapeOf } from './shape'
+import { beep, unlockSound } from './sound'
 import { advice } from './stats'
 import { change, countDone, dateKey, exportData, fromKey, lastTime, mergeBackup, readBackup, sessionDone, useStore, weekOf, weekday } from './store'
+import Swap from './Swap'
+import { TIMES, dayWorkout } from './today'
 
 // The 3D figure is a big download, so it only loads when an exercise is opened.
 const Demo = lazy(() => import('./Demo'))
@@ -34,7 +38,7 @@ export default function App() {
       </nav>
       {saveFailed && <p className="warning" role="alert">This browser is blocking storage, so your sets will not be saved.</p>}
       <main>
-        {tab === 'workout' && <Shape value={shape}><Workout data={data} setData={setData} openPlan={() => setTab('progress')} startRest={(s) => { unlockSound(); setTimer({ end: Date.now() + s * 1000 }) }}
+        {tab === 'workout' && <Shape value={shape}><Workout data={data} setData={setData} openPlan={() => setTab('progress')} stopTimer={() => setTimer(null)} startRest={(s) => { unlockSound(); setTimer({ end: Date.now() + s * 1000 }) }}
           startWork={(s, name) => { unlockSound(); beep(880, 0.5); setTimer({ end: Date.now() + s * 1000, name }) }} /></Shape>}
         {tab === 'progress' && <Progress data={data} setData={setData} lib={lib} />}
         {tab === 'plan' && <Plan data={data} setData={setData} lib={lib} />}
@@ -57,7 +61,7 @@ function useToday() {
   return today
 }
 
-function Workout({ data, setData, openPlan, startRest, startWork }) {
+function Workout({ data, setData, openPlan, stopTimer, startRest, startWork }) {
   const today = useToday()
   const [picked, setPicked] = useState(null)
   const selected = picked ?? today
@@ -65,17 +69,13 @@ function Workout({ data, setData, openPlan, startRest, startWork }) {
   // Sets follow the stage of the plan on the day shown.
   const lib = useMemo(() => library(data, stageOn(data.plan, selected)), [data, selected])
   const isFuture = selected > today
+  const [guiding, setGuiding] = useState(false)
 
   const idFor = (key) => data.sessions[key]?.workoutId ?? lib.week[weekday(fromKey(key))]
   const workoutId = idFor(selected)
   const session = data.sessions[selected]
-  // The weight used that day decides its sets and reps. Logs from before weights were saved were all the default.
-  const onDay = (id) => {
-    const logged = session?.sets[id], ex = lib.exercise(id, session?.kg?.[id] ?? (countDone(logged) ? DEFAULT_KG : undefined), planned?.exercises.findIndex((x) => x.id === id))
-    return { ...ex, sets: Math.max(ex.sets, (logged ?? []).findLastIndex((r) => r != null) + 1) }
-  }
-  const planned = lib.workout(workoutId)
-  const workout = planned && { ...planned, exercises: planned.exercises.map((ex) => onDay(ex.id)) }
+  const workout = dayWorkout(lib, session, workoutId)
+  const onDay = (id) => workout.exercises.find((ex) => ex.id === id)
 
   const patchSession = (fn) => setData((d) => {
     const current = d.sessions[selected] ?? { workoutId, sets: {} }
@@ -92,6 +92,14 @@ function Workout({ data, setData, openPlan, startRest, startWork }) {
     patchSession((s) => ({ ...s, kg: { ...s.kg, [exId]: kg } }))
   }
   const addSet = (ex, sets) => change(setData)((d) => ({ moreSets: { ...d.moreSets, [ex.id]: { kg: ex.kg, sets } } }))
+  // Another exercise in place of a planned one, or null to go back. `always` changes the workout itself.
+  const swap = (ex, to, always) => {
+    if (always) change(setData)((d) => {
+      const w = lib.workout(workoutId)
+      return { workouts: { ...d.workouts, [workoutId]: { name: w.name, ...d.workouts[workoutId], items: w.exercises.map((x) => (x.id === ex.slot ? to : x.id)) } } }
+    })
+    patchSession((s) => { const { [ex.slot]: _, ...others } = s.swap ?? {}; return { ...s, swap: to && !always ? { ...others, [ex.slot]: to } : others } })
+  }
   const setFeel = (exId, feel) => patchSession((s) => ({ ...s, feel: { ...s.feel, [exId]: feel } }))
 
   const total = workout?.exercises.reduce((n, ex) => n + ex.sets, 0) ?? 0
@@ -125,7 +133,7 @@ function Workout({ data, setData, openPlan, startRest, startWork }) {
             Change workout
             <select value={workoutId} onChange={(e) => patchSession((s) => ({ ...s, workoutId: e.target.value }))}>
               {lib.workouts.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              {planned && !lib.workouts.some((w) => w.id === workoutId) && <option value={workoutId}>{planned.name} (as logged)</option>}
+              {workout && !lib.workouts.some((w) => w.id === workoutId) && <option value={workoutId}>{workout.name} (as logged)</option>}
               <option value="rest">Rest day</option>
             </select>
           </label>
@@ -138,6 +146,20 @@ function Workout({ data, setData, openPlan, startRest, startWork }) {
           <span>{total === 0 ? 'No exercises yet. Add some in Plan.' : done === total ? 'All done. Good work.' : `${done} of ${total} sets`}</span>
         </div>
       ))}
+      {workout && !isFuture && total > 0 && done < total && (
+        <>
+          {workout.full > TIMES[0] && (
+            <div className="times" role="group" aria-label="Time you have">
+              {[[null, `Full, ${workout.full} min`], ...TIMES.filter((t) => t < workout.full).map((t) => [t, `${t} min`])].map(([t, label]) => (
+                <button key={label} aria-pressed={(session?.minutes ?? null) === t} onClick={() => patchSession((s) => ({ ...s, minutes: t }))}>{label}</button>
+              ))}
+            </div>
+          )}
+          <button className="log go" onClick={() => { unlockSound(); stopTimer(); setGuiding(true) }}>{done > 0 ? 'Continue workout' : 'Start workout'}</button>
+        </>
+      )}
+      {guiding && workout && <Guide workout={workout} session={session} sessions={data.sessions} dayKey={selected} lib={lib} onClose={() => setGuiding(false)}
+        actions={{ setReps, setKg, setFeel, addSet, swap, warmedUp: (warmedUp) => patchSession((s) => ({ ...s, warmedUp })) }} />}
       <CheckIn data={data} setData={setData} today={today} openPlan={openPlan} />
       </div>
 
@@ -147,7 +169,7 @@ function Workout({ data, setData, openPlan, startRest, startWork }) {
             onDone={(warmedUp) => patchSession((s) => ({ ...s, warmedUp }))} />
           <ExerciseList startWork={startWork} key={`${selected}-${workoutId}`} workout={workout} session={session}
             sessions={data.sessions} dayKey={selected} readOnly={isFuture}
-            setReps={setReps} addSet={addSet} setKg={setKg} setFeel={setFeel} startRest={startRest} />
+            lib={lib} swap={swap} setReps={setReps} addSet={addSet} setKg={setKg} setFeel={setFeel} startRest={startRest} />
         </div>
       )}
     </div>
@@ -162,7 +184,7 @@ function WarmUp({ steps, done, started, readOnly, onDone, startWork }) {
       <h2>
         <button aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="name">Warm-up</span>
-          <span className="load">About 5 min</span>
+          <span className="load">About {steps.length < 5 ? 3 : 5} min</span>
           <span className="target">{steps.length} easy moves before you lift</span>
           <span className="count">{done ? '✓ Done' : ''}</span>
         </button>
@@ -194,7 +216,7 @@ function WarmUp({ steps, done, started, readOnly, onDone, startWork }) {
   )
 }
 
-function ExerciseList({ workout, session, sessions, dayKey, readOnly, setReps, addSet, setKg, setFeel, startRest, startWork }) {
+function ExerciseList({ workout, session, sessions, dayKey, readOnly, lib, swap, setReps, addSet, setKg, setFeel, startRest, startWork }) {
   const isDone = (ex) => countDone(session?.sets[ex.id]) >= ex.sets
   const [open, setOpen] = useState(() => workout.exercises.find((ex) => !isDone(ex))?.id ?? null)
 
@@ -213,13 +235,14 @@ function ExerciseList({ workout, session, sessions, dayKey, readOnly, setReps, a
       {workout.exercises.map((ex) => (
         <Exercise key={ex.id} startWork={startWork} ex={ex} addSet={(n) => addSet(ex, n)} feel={session?.feel?.[ex.id]} setKg={(kg) => setKg(ex.id, kg)} setFeel={(f) => setFeel(ex.id, f)} sets={session?.sets[ex.id]} last={lastTime(sessions, ex.id, dayKey)}
           open={open === ex.id} onToggle={() => setOpen(open === ex.id ? null : ex.id)}
-          readOnly={readOnly} log={(i, reps) => log(ex, i, reps)} />
+          readOnly={readOnly} log={(i, reps) => log(ex, i, reps)}
+          swapper={!readOnly && <Swap ex={ex} lib={lib} taken={workout.taken} swap={(from, to, always) => { swap(from, to, always); setOpen(to ?? from.slot) }} />} />
       ))}
     </ol>
   )
 }
 
-function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet, setKg, setFeel, startWork }) {
+function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet, setKg, setFeel, startWork, swapper }) {
   const done = countDone(sets), weighted = ex.load !== 'body'
   const tip = advice(ex, last), form = FORMS[ex.figure]
   return (
@@ -260,6 +283,7 @@ function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet,
               {['Set up', 'Move', 'Avoid'].map((label, i) => <div key={label}><dt>{label}</dt><dd>{form[i]}</dd></div>)}
             </dl>
           )}
+          {swapper}
         </div>
       )}
     </li>
@@ -337,28 +361,6 @@ function Timer({ end, name, onExtend, onClose }) {
       <button onClick={onClose}>{!left ? 'Close' : name ? 'Stop' : 'Skip'}</button>
     </aside>
   )
-}
-
-// Phones only play sound once a tap has started it, so the Done button calls this.
-let ctx
-function unlockSound() {
-  try {
-    ctx ??= new AudioContext()
-    ctx.resume()
-  } catch { /* sound is optional */ }
-}
-
-function beep(pitch = 880, length = 0.35) {
-  if (!ctx) return
-  try {
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    gain.gain.value = 0.15
-    osc.frequency.value = pitch
-    osc.connect(gain).connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + length)
-  } catch { /* sound is optional */ }
 }
 
 function History({ data, setData, lib, cloud }) {

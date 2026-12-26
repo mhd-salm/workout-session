@@ -1,7 +1,7 @@
 // Works out progress from the saved log.
-import { countDone, dateKey, fromKey, sessionDone, weekOf } from './store.js'
+import { countDone, dateKey, fromKey, lastTime, sessionDone, weekOf, weekday } from './store.js'
 import { DEFAULT_KG, heavier, lighter } from './plan.js'
-import { musclesOf, peakOf } from './tension.js'
+import { NAMES, musclesOf, peakOf } from './tension.js'
 
 const days = (data) => Object.keys(data.sessions).filter((k) => sessionDone(data.sessions[k]) > 0).sort()
 const kgFor = (s, ex) => (ex.load === 'body' ? 0 : s.kg?.[ex.id] ?? DEFAULT_KG)
@@ -42,8 +42,11 @@ export function streak(data, today = new Date()) {
 
 // Sets each muscle has had in the last seven days. A muscle that only helps counts for part of a set.
 export function weekMuscles(data, lib, today = new Date()) {
-  const from = dateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6)), out = {}
-  for (const key of days(data)) if (key >= from && key <= dateKey(today)) for (const [id, sets] of Object.entries(data.sessions[key].sets)) {
+  return musclesBetween(data, lib, dateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6)), dateKey(today))
+}
+function musclesBetween(data, lib, from, to) {
+  const out = {}
+  for (const key of days(data)) if (key >= from && key <= to) for (const [id, sets] of Object.entries(data.sessions[key].sets)) {
     const figure = lib.exercise(id)?.figure
     for (const m of musclesOf(figure)) { const share = peakOf(figure, m); if (share >= 0.4) out[m] = (out[m] ?? 0) + countDone(sets) * share }
   }
@@ -64,5 +67,26 @@ export function advice(ex, last) {
   if (weighted && down && last.feel !== 'easy' && last.sets.every((r) => r < ex.reps[0])) return { kg: down, text: `Every set was under ${ex.reps[0]}. Drop to ${down} kg and build back up.` }
   if (last.feel === 'easy') return { text: 'It felt easy last time. Aim for 2 or 3 more on each set.' }
   return null
+}
+
+// One week, Monday to Sunday: what was done, which exercises beat every earlier day, and what to aim for.
+export function weekReport(data, lib, day) {
+  const week = weekOf(day).map(dateKey), before = weekOf(new Date(day.getFullYear(), day.getMonth(), day.getDate() - 7)).map(dateKey)
+  const trained = days(data), did = (keys) => trained.filter((k) => keys.includes(k)), sum = (keys, fn) => did(keys).reduce((n, k) => n + fn(k), 0)
+  const planned = week.filter((k) => (data.sessions[k]?.workoutId ?? lib.week[weekday(fromKey(k))]) !== 'rest').length
+  const ids = [...new Set(did(week).flatMap((k) => Object.keys(data.sessions[k].sets).filter((id) => countDone(data.sessions[k].sets[id]))))]
+  const exercises = ids.map((id) => lib.exercise(id)).filter(Boolean)
+  const better = (a, b) => (b.kg - a.kg || b.best - a.best) > 0, top = (list) => list.reduce((a, b) => (better(a, b) ? b : a))
+  const stronger = exercises.flatMap((ex) => {
+    const all = historyOf(data, ex).filter((d) => d.key <= week[6]), old = all.filter((d) => d.key < week[0]), now = all.filter((d) => d.key >= week[0])
+    if (!old.length || !now.length) return []
+    const from = top(old), to = top(now)
+    return better(from, to) ? [{ ex, from, to }] : []
+  })
+  const muscles = musclesBetween(data, lib, week[0], week[6])
+  const low = Object.keys(NAMES).map((m) => ({ m, sets: Math.round(muscles[m] ?? 0) })).filter((x) => x.sets < 10).sort((a, b) => a.sets - b.sets)
+  // Changes worth making first, then plain encouragement to add reps.
+  const aims = exercises.map((ex) => ({ ex, tip: advice(ex, lastTime(data.sessions, ex.id, '9999')) })).filter((x) => x.tip).sort((a, b) => !!(b.tip.kg || b.tip.sets || b.tip.harder) - !!(a.tip.kg || a.tip.sets || a.tip.harder)).slice(0, 3)
+  return { from: week[0], to: week[6], done: did(week).length, planned: Math.max(planned, did(week).length), sets: sum(week, (k) => sessionDone(data.sessions[k])), kg: sum(week, (k) => volume(data, lib, k)), kgBefore: sum(before, (k) => volume(data, lib, k)), stronger, low, aims }
 }
 export { days as trainedDays }

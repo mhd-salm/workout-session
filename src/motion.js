@@ -16,6 +16,7 @@ const BRIDGE = { first: 'lift', lift: 0.75, lower: 1.7, top: 1, rest: 0.45, say:
 export const MOTION = {
   floorPress: PRESS, squeezePress: PRESS, shoulderPress: PRESS, easyFloorPress: PRESS, easyPress: PRESS,
   pushUp: PUSH, closePushUp: PUSH, wallPushUp: { ...PUSH, lower: 1.6 },
+  kneePushUp: PUSH,
   overheadExtension: { ...PUSH, lower: 1.9, say: ['Straighten your arms', 'Lower slowly', 'Stretch'] },
   pullover: { ...PUSH, lift: 1.1, lower: 2.1, top: 0.5, say: ['Pull back', 'Reach back slowly', 'Stretch'] },
   oneArmRow: ROW, bentRow: ROW, easyRow: ROW,

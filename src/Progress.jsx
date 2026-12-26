@@ -5,6 +5,7 @@ import { addPhoto, listPhotos, removePhoto } from './photos'
 import { historyOf, records, streak, trainedDays, volume, weekMuscles } from './stats'
 import { measuresAt, shapeOf } from './shape'
 import { dateKey, fromKey, weekOf } from './store'
+import WeekReport from './WeekReport'
 import { NAMES, heatColour } from './tension'
 
 const BodyMap = lazy(() => import('./BodyMap'))
@@ -28,6 +29,7 @@ export default function Progress({ data, setData, lib }) {
         <div><dt>30-day total</dt><dd>{amount(recent.reduce((n, k) => n + volume(data, lib, k), 0))} <small>kg</small></dd></div>
       </dl>
       <div className="panels">
+        {all.length > 0 && <WeekReport data={data} lib={lib} first={all[0]} />}
         <CoachPanel data={data} setData={setData} today={today} />
         <WeekMap data={data} lib={lib} />
         <Lifts data={data} lib={lib} />
