@@ -34,7 +34,11 @@ const EXERCISES = {
 
   splitSquat: { name: 'Bulgarian split squat', load: 'pair', side: true, sets: 3, reps: [8, 15], rest: 90, harder: 'Pause for 2 seconds at the bottom.' },
   hipThrust: { name: 'One-leg glute bridge', load: 'single', side: true, sets: 3, reps: [10, 20], rest: 60, harder: 'Hold the top for 3 seconds.' },
-  sumoSquat: { name: 'Sumo squat', load: 'single', sets: 3, reps: [15, 25], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
+  frontSquat: { name: 'Two-dumbbell squat', load: 'pair', sets: 4, reps: [8, 20], rest: 90, harder: 'Pause for 3 seconds at the bottom.' },
+  weightCalf: { name: 'One-leg calf raise with dumbbell', load: 'single', side: true, sets: 4, reps: [10, 20], rest: 45, harder: 'Stand on the edge of a step so your heel drops lower.' },
+  weightCrunch: { name: 'Weighted crunch', load: 'single', sets: 4, reps: [10, 20], rest: 45, harder: 'Hold the dumbbell higher, just below your collarbones.' },
+  longCrunch: { name: 'Long-arm crunch', load: 'body', sets: 4, reps: [8, 20], rest: 45, harder: 'Hold a full water bottle in your hands.' },
+  sumoSquat: { name: 'Sumo squat', load: 'single', sets: 3, reps: [10, 20], rest: 60, harder: 'At the bottom, come a quarter of the way up and go back down before you stand.' },
   kneePushUp: { name: 'Knee push-up', load: 'body', sets: 3, reps: [8, 20], rest: 60, harder: 'Take 4 seconds to lower each rep, then try full push-ups.' },
   wallPushUp: { name: 'Wall push-up', load: 'body', sets: 3, reps: [12, 25], rest: 45, harder: 'Step your feet further from the wall, then try knee push-ups.' },
   gluteBridge: { name: 'Glute bridge', load: 'body', sets: 3, reps: [15, 30], rest: 45, harder: 'Hold the top for 3 seconds, then try one leg.' },
@@ -49,7 +53,7 @@ const EXERCISES = {
   snowAngel: { name: 'Reverse snow angel', load: 'body', sets: 4, reps: [8, 15], rest: 45, harder: 'Take 4 seconds each way.' },
   birdDog: { name: 'Bird dog', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 45, harder: 'Lift the toes of the kneeling leg off the floor.' },
   bodySquat: { name: 'Bodyweight squat', load: 'body', sets: 4, reps: [15, 30], rest: 60, harder: 'Take 4 seconds down and pause for 2 at the bottom.' },
-  bodyLunge: { name: 'Reverse lunge, no weight', load: 'body', side: true, sets: 3, reps: [10, 20], rest: 60, harder: 'Pause for 2 seconds at the bottom.' },
+  bodyLunge: { name: 'Reverse lunge, no weight', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 75, harder: 'Wear a backpack with books or full bottles in it.' },
   oneLegHinge: { name: 'One-leg hinge', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
   bodyCalf: { name: 'One-leg calf raise', load: 'body', side: true, sets: 5, reps: [10, 25], rest: 45, harder: 'Hold the top for 3 seconds.' },
   wallSit: { name: 'Wall sit', load: 'body', unit: 'sec', sets: 3, reps: [30, 60], rest: 60, harder: 'Lift one heel, and switch halfway.' },
@@ -57,7 +61,7 @@ const EXERCISES = {
   crunch: { name: 'Crunch', load: 'body', sets: 4, reps: [12, 25], rest: 45, harder: 'Hold a dumbbell or a full water bottle on your chest.' },
   reverseCrunch: { name: 'Reverse crunch', load: 'body', sets: 4, reps: [8, 20], rest: 45, harder: 'Take 4 seconds to lower each rep, with your legs a little straighter.' },
   slideCurl: { name: 'Sliding leg curl', load: 'body', sets: 3, reps: [6, 15], rest: 60, harder: 'Take 4 seconds to slide out, then try one leg at a time.' },
-  sideLunge: { name: 'Side lunge', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 60, harder: 'Hold a dumbbell or a full bottle at your chest.' },
+  sideLunge: { name: 'Side lunge', load: 'body', side: true, sets: 4, reps: [8, 15], rest: 60, harder: 'Hold a dumbbell or a full bottle at your chest.' },
   bodyBridge: { name: 'One-leg bridge, no weight', load: 'body', side: true, sets: 3, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
   deadBug: { name: 'Dead bug', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 45, harder: 'Hold each rep at the bottom for 3 seconds.' },
   sidePlank: { name: 'Side plank', load: 'body', unit: 'sec', side: true, sets: 3, reps: [20, 45], rest: 45, harder: 'Raise your top leg.' },
@@ -103,18 +107,18 @@ const workout = (id, name, focus, ids) => ({
 export const WORKOUTS = [
   workout('push', 'Push', 'Chest, shoulders, triceps', ['floorPress', 'shoulderPress', 'pushUp', 'squeezePress', 'overheadExtension']),
   workout('pull', 'Pull', 'Back, rear shoulders, biceps', ['oneArmRow', 'bentRow', 'pullover', 'reverseFly', 'curl']),
-  workout('legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['gobletSquat', 'rdl', 'reverseLunge', 'calfRaise', 'reverseCrunch', 'sidePlank']),
+  workout('legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['frontSquat', 'rdl', 'reverseLunge', 'weightCalf', 'reverseCrunch', 'sidePlank']),
   workout('upper', 'Upper body', 'A bit of everything above the waist', ['shoulderPress', 'oneArmRow', 'floorPress', 'hammerCurl', 'closePushUp']),
-  workout('lower', 'Lower body and core', 'Glutes, hamstrings, inner thighs, abs', ['splitSquat', 'sumoSquat', 'slideCurl', 'sideLunge', 'calfRaise', 'crunch', 'sidePlank']),
+  workout('lower', 'Lower body and core', 'Glutes, hamstrings, inner thighs, abs', ['splitSquat', 'sumoSquat', 'slideCurl', 'sideLunge', 'weightCalf', 'weightCrunch', 'sidePlank']),
 ]
 
 // The same five days with nothing but a floor, a wall and a door frame. Kept in the same order as above.
 const NO_EQUIPMENT = [
   workout('free-push', 'Push', 'Chest, shoulders, triceps', ['pushUp', 'pikePushUp', 'widePushUp', 'closePushUp', 'plankReach']),
   workout('free-pull', 'Pull', 'Back, rear shoulders, biceps', ['doorRow', 'proneRow', 'handCurl', 'reverseFly', 'superman']),
-  workout('free-legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['bodySquat', 'sideLunge', 'oneLegHinge', 'bodyCalf', 'reverseCrunch', 'sidePlank']),
+  workout('free-legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['bodyLunge', 'sideLunge', 'oneLegHinge', 'bodyCalf', 'reverseCrunch', 'sidePlank']),
   workout('free-upper', 'Upper body', 'A bit of everything above the waist', ['pikePushUp', 'doorRow', 'pushUp', 'handCurl', 'mountainClimber']),
-  workout('free-lower', 'Lower body and core', 'Glutes, hamstrings, inner thighs, abs', ['bodySplit', 'slideCurl', 'sideLunge', 'bodyCalf', 'crunch', 'sidePlank']),
+  workout('free-lower', 'Lower body and core', 'Glutes, hamstrings, inner thighs, abs', ['bodySplit', 'slideCurl', 'sideLunge', 'bodyCalf', 'longCrunch', 'sidePlank']),
 ]
 export const EQUIPMENT = { dumbbells: WORKOUTS, none: NO_EQUIPMENT }
 const BUILT_IN = [...WORKOUTS, ...NO_EQUIPMENT]
