@@ -3,12 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#e8eeea" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e1713" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f3f4f7" />
     <meta name="description" content="A home workout plan with 3D figures, for two dumbbells or no equipment." />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2312231c'/><path d='M7 9v14M11 7v18M21 7v18M25 9v14M11 16h10' stroke='%2346d18a' stroke-width='3'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232b55e0'/><path d='M7 9v14M11 7v18M21 7v18M25 9v14M11 16h10' stroke='white' stroke-width='3'/></svg>" />
+    <script>
+      // Sets the colours before anything is drawn, so the page never flashes. App.jsx calls it again after a change.
+      function paint(data) {
+        var root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)')
+        paint.data = data = data || {}
+        root.dataset.mode = data.mode === 'light' || data.mode === 'dark' ? data.mode : dark.matches ? 'dark' : 'light'
+        root.dataset.colour = data.colour || 'blue'
+        document.querySelector('meta[name=theme-color]').content = root.dataset.mode === 'dark' ? '#0c0e14' : '#f3f4f7'
+        dark.onchange = function () { paint(paint.data) }
+      }
+      try { paint(JSON.parse(localStorage.getItem('gym.v1'))) } catch (e) { paint() }
+    </script>
     <title>Gym: five days at home</title>
   </head>
   <body>

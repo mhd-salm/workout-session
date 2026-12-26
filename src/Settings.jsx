@@ -1,7 +1,7 @@
 import { PRESETS, loadText, matching } from './plan'
 import { target } from './PlanScreen'
 import { useInstall } from './install'
-import { change, countDone, dateKey, sessionDone } from './store'
+import { COLOURS, MODES, change, countDone, dateKey, sessionDone } from './store'
 
 function Install() {
   const { ask, installed } = useInstall()
@@ -52,6 +52,17 @@ export default function Settings({ data, setData, lib }) {
         <p>Tell the app what you have, and your plan changes to suit it.</p>
       </header>
       <div className="panels">
+        <section className="panel">
+          <h2>Colours</h2>
+          <div className="colours" role="group" aria-label="App colour">
+            {COLOURS.map(([id, name]) => <button key={id} data-colour={id} aria-pressed={data.colour === id} onClick={() => set(() => ({ colour: id }))}><i />{name}</button>)}
+          </div>
+          <div className="feel" role="group" aria-label="Light or dark">
+            {MODES.map(([id, name]) => <button key={id} aria-pressed={data.mode === id} onClick={() => set(() => ({ mode: id }))}>{name}</button>)}
+          </div>
+          <p>Auto follows your phone or computer.</p>
+        </section>
+
         <section className="panel">
           <h2>Your equipment</h2>
           <div className="gear" role="group" aria-label="Your equipment">

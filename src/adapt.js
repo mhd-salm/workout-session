@@ -5,7 +5,7 @@
 // Weight, or a harder or easier version, is only ever offered, see `advice` in stats.js.
 // Breaks: after two weeks or more without training it starts lighter, and lighter still after four or eight.
 // It is all worked out from the log each time, so changing an old answer changes what follows.
-import { countDone, fromKey, lastTime } from './store.js'
+import { countDone, lastTime } from './store.js'
 
 export const FEELS = [['easy', 'Easy'], ['right', 'Just right'], ['hard', 'Hard']]
 const FRESH = 21 // days for which the last answer still says something about exercises not done yet
@@ -19,7 +19,8 @@ function goal(done, [low, high], feel, timed) {
   return Math.min(high, done + (feel === 'easy' ? (timed ? 10 : 3) : timed ? 5 : 1))
 }
 
-export const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5)
+// Both read as UTC, where every day is 24 hours long.
+export const daysBetween = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5
 export const lightOn = (easyFrom, day) => easyFrom.some((from) => day >= from && daysBetween(from, day) < 7)
 
 // What `adapt` goes by. Easy weeks are left out of the log, so the numbers pick up where they were.
@@ -36,6 +37,7 @@ export function endEasy({ sessions, easyFrom }, today) {
 const BREAK = 14, LONG = 28 // days without any workout
 // The longest stretch without training between two days.
 function gap(trained, from, to) {
+  if (daysBetween(from, to) < BREAK) return 0 // too close together to hold a break
   const days = [from, ...trained.filter((k) => k > from && k < to), to]
   return Math.max(...days.slice(1).map((k, i) => daysBetween(days[i], k)))
 }

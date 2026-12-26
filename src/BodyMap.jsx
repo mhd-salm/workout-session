@@ -17,6 +17,7 @@ export default function BodyMap({ heat = PLAIN, shape, label }) {
       figure = l.figure = made
       figure.reshape(l.shape)
       draw()
+      canvas.current.classList.add('drawn')
     }, () => { if (!closed) setFailed(true) })
     resize.observe(canvas.current)
     return () => { closed = true; resize.disconnect(); figure?.dispose(); l.figure = null }

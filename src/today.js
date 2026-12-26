@@ -98,11 +98,11 @@ export function missedDay(data, lib, today) {
 // Whether an easy week is worth offering: six steady weeks in a row, or four when most workouts feel hard.
 export function easyWeekDue(data, today) {
   if (lightOn(data.easyFrom, today) || (data.easyAsked && daysBetween(data.easyAsked, today) < 14)) return 0
-  const trained = Object.keys(data.sessions).filter((k) => k < today && sessionDone(data.sessions[k])).sort(), d = fromKey(today)
+  const trained = Object.keys(data.sessions).filter((k) => k < today && sessionDone(data.sessions[k])).sort(), logged = new Set(trained), d = fromKey(today)
   let weeks = 0
   for (let back = 1; ; back++) {
     const week = weekOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7 * back)).map(dateKey)
-    if (trained.filter((k) => week.includes(k)).length < 3 || week.some((k) => lightOn(data.easyFrom, k))) break
+    if (week.filter((k) => logged.has(k)).length < 3 || week.some((k) => lightOn(data.easyFrom, k))) break
     weeks++
   }
   const rated = trained.map((k) => data.sessions[k].rate).filter(Boolean).slice(-5)

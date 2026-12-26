@@ -19,6 +19,8 @@ import { change, countDone, dateKey, exportData, fromKey, lastTime, mergeBackup,
 import Swap, { Offer } from './Swap'
 import { TIMES, dayWorkout } from './today'
 
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 // The 3D figure is a big download, so it only loads when an exercise is opened.
 const Demo = lazy(() => import('./Demo'))
 
@@ -43,18 +45,19 @@ export default function App() {
   // Each screen starts at its top.
   useLayoutEffect(() => { scrollTo(0, 0) }, [tab])
   const shape = useMemo(() => shapeOf(measuresAt(data.body)), [data.body])
+  useLayoutEffect(() => { window.paint({ colour: data.colour, mode: data.mode }) }, [data.colour, data.mode])
 
   return (
     <div className="app">
       <nav className="tabs" aria-label="Main">
         {TABS.map(([id, label, icon]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => (tab === id ? scrollTo(0, 0) : setTab(id))}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>{label}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg><span>{label}</span>
           </button>
         ))}
       </nav>
       {saveFailed && <p className="warning" role="alert">This browser is blocking storage, so your sets will not be saved.</p>}
-      <main>
+      <main key={tab}>
         {tab === 'workout' && <Shape value={shape}><Workout data={data} setData={setData} openPlan={() => setTab('progress')} stopTimer={() => setTimer(null)} startRest={(s) => { unlockSound(); setTimer({ end: Date.now() + s * 1000 }) }}
           startWork={(s, name) => { unlockSound(); beep(880, 0.5); setTimer({ end: Date.now() + s * 1000, name }) }} /></Shape>}
         {tab === 'progress' && <Progress data={data} setData={setData} lib={lib} />}
@@ -95,7 +98,7 @@ function Workout({ data, setData, openPlan, stopTimer, startRest, startWork }) {
   const workoutId = idFor(selected)
   const session = data.sessions[selected]
   const past = useMemo(() => pastOf(data), [data])
-  const workout = dayWorkout(lib, session, workoutId, { ...past, day: selected })
+  const workout = useMemo(() => dayWorkout(lib, session, workoutId, { ...past, day: selected }), [lib, session, workoutId, past, selected])
   const canPair = workout ? pairUp(workout.exercises) : {}, pairs = data.pairs ? canPair : {}, saved = workout ? minutesSaved(workout.exercises, canPair) : 0
   const onDay = (id) => workout.exercises.find((ex) => ex.id === id)
 
@@ -147,45 +150,44 @@ function Workout({ data, setData, openPlan, stopTimer, startRest, startWork }) {
         })}
       </div>
 
-      <header className="day">
-        <p>{selected === today ? `Today, ${longDate(date)}` : longDate(date)}</p>
-        <h1>{workout ? workout.name : 'Rest day'}</h1>
-        <p>{workout ? workout.focus : 'Walk, stretch, sleep well. Your muscles grow today.'}</p>
-        {!isFuture && (
-          <label className="swap">
-            Change workout
-            <select value={workoutId} onChange={(e) => patchSession((s) => ({ ...s, workoutId: e.target.value }))}>
-              {lib.workouts.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              {workout && !lib.workouts.some((w) => w.id === workoutId) && <option value={workoutId}>{workout.name} (as logged)</option>}
-              <option value="rest">Rest day</option>
-            </select>
-          </label>
-        )}
-      </header>
-
-      {workout && (isFuture ? <p className="note">Preview. You can log this on the day.</p> : (
-        <div className="progress">
-          <progress max={total || 1} value={done} aria-label="Sets done" />
-          <span>{total === 0 ? (workout.calmed ? 'Everything here loads your sore joint. Pick another workout, or rest.' : 'No exercises yet. Add some in Plan.') : done === total ? 'All done. Good work.' : `${done} of ${total} sets`}</span>
+      <header className={workout ? 'hero' : 'hero rest'}>
+        <div className="hero-top">
+          <div>
+            <p>{selected === today ? `Today, ${longDate(date)}` : longDate(date)}</p>
+            <h1>{workout ? workout.name : 'Rest day'}</h1>
+            <p>{workout ? workout.focus : 'Walk, stretch, sleep well. Your muscles grow today.'}</p>
+          </div>
+          {workout && !isFuture && total > 0 && <Ring done={done} total={total} />}
         </div>
-      ))}
-      {workout && !isFuture && total > 0 && done < total && (
-        <>
-          {workout.full > TIMES[0] && (
-            <div className="times" role="group" aria-label="Time you have">
-              {[[null, `Full, ${workout.full} min`], ...TIMES.filter((t) => t < workout.full).map((t) => [t, `${t} min`])].map(([t, label]) => (
-                <button key={label} aria-pressed={(session?.minutes ?? null) === t} onClick={() => patchSession((s) => ({ ...s, minutes: t }))}>{label}</button>
-              ))}
-            </div>
-          )}
-          {saved > 0 && (
-            <button className="plain pairs" aria-pressed={data.pairs} onClick={() => change(setData)((d) => ({ pairs: !d.pairs }))}>
-              <b>{data.pairs ? '✓ Pairing exercises' : 'Pair exercises'}, saves about {saved} min</b>
-              <span>Start workout switches between two that use different muscles.</span>
-            </button>
-          )}
-          <button className="log go" onClick={() => { unlockSound(); stopTimer(); if (data.voice) speak('Let\'s go'); setGuiding(true) }}>{done > 0 ? 'Continue workout' : 'Start workout'}</button>
-        </>
+        {workout && (isFuture ? <p>Preview. You can log this on the day.</p>
+          : total === 0 ? <p>{workout.calmed ? 'Everything here loads your sore joint. Pick another workout, or rest.' : 'No exercises yet. Add some in Plan.'}</p>
+            : done === total ? <p><b>All done. Good work.</b></p> : (
+              <>
+                {workout.full > TIMES[0] && (
+                  <div className="times" role="group" aria-label="Time you have">
+                    {[[null, `Full, ${workout.full} min`], ...TIMES.filter((t) => t < workout.full).map((t) => [t, `${t} min`])].map(([t, label]) => (
+                      <button key={label} aria-pressed={(session?.minutes ?? null) === t} onClick={() => patchSession((s) => ({ ...s, minutes: t }))}>{label}</button>
+                    ))}
+                  </div>
+                )}
+                {saved > 0 && (
+                  <button className="pairs" role="switch" aria-checked={data.pairs} onClick={() => change(setData)((d) => ({ pairs: !d.pairs }))}>
+                    <span><b>Pair exercises, save about {saved} min</b> Alternate two that use different muscles.</span><i />
+                  </button>
+                )}
+                <button className="go" onClick={() => { unlockSound(); stopTimer(); if (data.voice) speak('Let\'s go'); setGuiding(true) }}>{done > 0 ? 'Continue workout' : 'Start workout'}</button>
+              </>
+            ))}
+      </header>
+      {!isFuture && (
+        <label className="swap">
+          Change workout
+          <select value={workoutId} onChange={(e) => patchSession((s) => ({ ...s, workoutId: e.target.value }))}>
+            {lib.workouts.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+            {workout && !lib.workouts.some((w) => w.id === workoutId) && <option value={workoutId}>{workout.name} (as logged)</option>}
+            <option value="rest">Rest day</option>
+          </select>
+        </label>
       )}
       {workout && !isFuture && done > 0 && (done >= total / 2 || session.rate) && <Rate workout={workout} session={session} past={past} dayKey={selected} lib={lib} setRate={setRate} />}
       {done === 0 && workout?.exercises.some((ex) => ex.aim || ex.eased) && <p className="note">{workout.exercises.some((ex) => ex.back) ? 'Welcome back. Today starts lighter after your time off, then builds back up.' : 'Set from how your last workouts went.'}</p>}
@@ -197,7 +199,7 @@ function Workout({ data, setData, openPlan, stopTimer, startRest, startWork }) {
         {workout && <Sore data={data} setData={setData} today={today} calmed={workout.calmed} />}
         {!workout && <><Cardio data={data} setData={setData} today={today} /><Protein data={data} setData={setData} today={today} /></>}
       </>}
-      <CheckIn data={data} setData={setData} today={today} openPlan={openPlan} />
+      {!workout && <CheckIn data={data} setData={setData} today={today} openPlan={openPlan} />}
       </div>
 
       {workout && (
@@ -211,8 +213,19 @@ function Workout({ data, setData, openPlan, stopTimer, startRest, startWork }) {
             onDone={(cooled) => patchSession((s) => ({ ...s, cooled }))} />
           {selected === today && <Cardio data={data} setData={setData} today={today} />}
           {selected === today && <Protein data={data} setData={setData} today={today} />}
+          <CheckIn data={data} setData={setData} today={today} openPlan={openPlan} />
         </div>
       )}
+    </div>
+  )
+}
+
+// How much of the workout is done.
+function Ring({ done, total }) {
+  return (
+    <div className="ring" role="progressbar" aria-label="Sets done" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+      <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="35" /><circle cx="40" cy="40" r="35" pathLength="1" strokeDasharray="1 1" strokeDashoffset={1 - done / total} opacity={done ? 1 : 0} /></svg>
+      <span><b>{done}</b>of {total} sets</span>
     </div>
   )
 }
@@ -225,10 +238,11 @@ function WarmUp({ steps, done, started, readOnly, onDone, startWork, cool }) {
     <section className={done ? 'exercise warmup complete' : 'exercise warmup'}>
       <h2>
         <button aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="badge" aria-hidden="true">{done ? '✓' : ''}</span>
           <span className="name">{cool ? 'Cool-down' : 'Warm-up'}</span>
           <span className="load">About {cool ? Math.round(steps.reduce((n, s) => n + (s.seconds + 10) * (s.sides ? 2 : 1), 0) / 60) : steps.length < 5 ? 3 : 5} min</span>
           <span className="target">{cool ? `${steps.length} gentle stretches, if you like` : `${steps.length} easy moves before you lift`}</span>
-          <span className="count">{done ? '✓ Done' : ''}</span>
+          <span className="count">{done ? 'Done' : ''}</span>
         </button>
       </h2>
       {open && (
@@ -260,15 +274,19 @@ function WarmUp({ steps, done, started, readOnly, onDone, startWork, cool }) {
 
 function ExerciseList({ workout, session, sessions, dayKey, readOnly, lib, swap, setReps, addSet, setKg, setFeel, startRest, startWork }) {
   const isDone = (ex) => countDone(session?.sets[ex.id]) >= ex.sets
-  const [open, setOpen] = useState(() => workout.exercises.find((ex) => !isDone(ex))?.id ?? null)
+  const [open, show] = useState(() => workout.exercises.find((ex) => !isDone(ex))?.id ?? null)
   // Closing a long exercise above moves the page, so bring the newly opened one back into view.
-  const list = useRef(null), before = useRef(open)
+  const list = useRef(null), before = useRef(null)
+  const setOpen = (id) => { before.current = rowOf(id)?.getBoundingClientRect().top ?? null; show(id) }
+  const rowOf = (id) => list.current.children[workout.exercises.findIndex((ex) => ex.id === id)]
   useLayoutEffect(() => {
-    if (before.current === open) return
-    before.current = open
-    const row = list.current.querySelector('h2 [aria-expanded="true"]')?.closest('li'), top = row?.getBoundingClientRect().top
-    if (row && (top < 0 || top > innerHeight * 0.6)) row.scrollIntoView()
-  }, [open])
+    const row = rowOf(open), was = before.current
+    before.current = null
+    if (!row || was === null) return
+    // First keep the row where it was on the screen, then glide to it if that is out of view.
+    scrollBy({ top: row.getBoundingClientRect().top - was, behavior: 'instant' })
+    if (was < 0 || was > innerHeight * 0.4) row.scrollIntoView({ behavior: calm() ? 'instant' : 'smooth' })
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const log = (ex, index, reps) => {
     const wasLogged = session?.sets[ex.id]?.[index] != null
@@ -282,8 +300,8 @@ function ExerciseList({ workout, session, sessions, dayKey, readOnly, lib, swap,
 
   return (
     <ol className="exercises" ref={list}>
-      {workout.exercises.map((ex) => (
-        <Exercise key={ex.id} startWork={startWork} ex={ex} addSet={(n) => addSet(ex, n)} feel={session?.feel?.[ex.id]} setKg={(kg) => setKg(ex.id, kg)} setFeel={(f) => setFeel(ex.id, f)} sets={session?.sets[ex.id]} last={lastTime(sessions, ex.id, dayKey)}
+      {workout.exercises.map((ex, i) => (
+        <Exercise key={ex.id} number={i + 1} startWork={startWork} ex={ex} addSet={(n) => addSet(ex, n)} feel={session?.feel?.[ex.id]} setKg={(kg) => setKg(ex.id, kg)} setFeel={(f) => setFeel(ex.id, f)} sets={session?.sets[ex.id]} last={lastTime(sessions, ex.id, dayKey)}
           open={open === ex.id} onToggle={() => setOpen(open === ex.id ? null : ex.id)}
           readOnly={readOnly} log={(i, reps) => log(ex, i, reps)}
           offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} sore={workout.sore} swap={(from, to, always) => { swap(from, to, always); setOpen(to) }} />}
@@ -293,13 +311,14 @@ function ExerciseList({ workout, session, sessions, dayKey, readOnly, lib, swap,
   )
 }
 
-function Exercise({ ex, sets, last, feel, open, onToggle, readOnly, log, addSet, setKg, setFeel, startWork, swapper, offer }) {
+function Exercise({ number, ex, sets, last, feel, open, onToggle, readOnly, log, addSet, setKg, setFeel, startWork, swapper, offer }) {
   const done = countDone(sets), weighted = ex.load !== 'body'
   const tip = advice(ex, last), form = FORMS[ex.figure]
   return (
     <li className={done >= ex.sets ? 'exercise complete' : 'exercise'}>
       <h2>
         <button aria-expanded={open} onClick={onToggle}>
+          <span className="badge" aria-hidden="true">{done >= ex.sets ? '✓' : number}</span>
           <span className="name">{ex.name}</span>
           <span className="load">{loadText(ex)}</span>
           <span className="target">{ex.aim ? aimText(ex) : target(ex)}</span>
@@ -431,7 +450,7 @@ function History({ data, setData, lib, cloud }) {
     }
     input.value = ''
   }
-  const keys = Object.keys(sessions).filter((k) => sessionDone(sessions[k]) > 0).sort().reverse()
+  const keys = Object.keys(sessions).filter((k) => sessionDone(sessions[k]) > 0).sort().reverse(), [shown, setShown] = useState(20)
   return (
     <>
       <header className="day">
@@ -444,7 +463,7 @@ function History({ data, setData, lib, cloud }) {
         <p role="status">{message}</p>
       </header>
       {cloudReady && <Account cloud={cloud} />}
-      {keys.map((key) => {
+      {keys.slice(0, shown).map((key) => {
         const s = sessions[key]
         return (
           <details className="past" key={key}>
@@ -462,6 +481,7 @@ function History({ data, setData, lib, cloud }) {
           </details>
         )
       })}
+      {keys.length > shown && <button className="plain more" onClick={() => setShown(shown + 40)}>Show older workouts</button>}
     </>
   )
 }

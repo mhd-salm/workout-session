@@ -105,7 +105,7 @@ export async function createFigure(canvas, id, shape) {
 
   const iron = solid('#1d2a24', { metalness: 0.3, roughness: 0.45 })
   const steel = solid('#c3ccc7', { metalness: 0.7, roughness: 0.35 })
-  const greenPlate = solid('#0f8f55', { roughness: 0.5 })
+  const greenPlate = solid(getComputedStyle(canvas).getPropertyValue('--fill').trim() || '#0f8f55', { roughness: 0.5 })
   const pieces = (list) => list.map(([g, m]) => add(g, m))
   const cylinder = (r, h, y) => new THREE.CylinderGeometry(r, r, h, 40).translate(0, y, 0)
   const first = solve(id, 0)
@@ -171,8 +171,13 @@ export async function createFigure(canvas, id, shape) {
   })
 
   const m = new Matrix4(), q = new Quaternion(), UP = new V(0, 1, 0)
+  let width = 0, height = 0
+  // Prepares the drawing off to the side, so opening an exercise does not freeze the page.
+  await renderer.compileAsync(scene, camera)
 
   return {
+    // Fewer dots, for a device that cannot keep up.
+    ease() { renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25)); width = 0 },
     // Gives the figure someone else's measurements, or the same person's from another day.
     reshape(next) { shapeBody(person, next, position); skin.attributes.position.needsUpdate = true },
     // view: { yaw, pitch } in degrees and zoom; pulse 0 to 1 makes the red spots throb.
@@ -202,7 +207,8 @@ export async function createFigure(canvas, id, shape) {
 
       const { clientWidth: w, clientHeight: hgt } = canvas
       if (!w || !hgt) return
-      renderer.setSize(w, hgt, false)
+      // Setting the size throws the picture away, so only when it changed.
+      if (w !== width || hgt !== height) renderer.setSize(width = w, height = hgt, false)
       camera.aspect = w / hgt
       const a = (yaw * Math.PI) / 180, lift = (pitch * Math.PI) / 180
       const wide = Math.abs(Math.cos(a)) * size.x + Math.abs(Math.sin(a)) * size.z

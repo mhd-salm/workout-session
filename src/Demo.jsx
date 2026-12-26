@@ -34,18 +34,18 @@ export default function Demo({ id, name, avoid, brief }) {
     const l = live.current, length = repLength(id)
     let figure, closed = false
     createFigure(canvas.current, id, l.shape).then(
-      (made) => { if (closed) return made.dispose(); figure = l.figure = made; made.reshape(l.shape); l.dirty = true },
+      (made) => { if (closed) return made.dispose(); figure = l.figure = made; made.reshape(l.shape); l.dirty = true; canvas.current.classList.add('drawn') },
       () => { if (!closed) setFailed(true) })
     // Hanging dumbbells trail behind the hips.
     const drift = Math.sign((pose.b.hip?.[0] ?? 0) - (pose.a.hip?.[0] ?? 0))
-    let frame, last = performance.now(), onScreen = true
+    let frame, last = performance.now(), onScreen = true, drawn = 0, slow = 0
     // Rest when scrolled out of view, to save battery.
     const watch = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting })
     watch.observe(canvas.current)
 
     const tick = (now) => {
       frame = requestAnimationFrame(tick)
-      const dt = Math.min(0.05, (now - last) / 1000)
+      const gone = now - last, dt = Math.min(0.05, gone / 1000)
       last = now
       if (!onScreen || !figure) return
       const glide = (from, to, speed) => Math.abs(to - from) < 0.001 ? to : still ? to : from + (to - from) * (1 - Math.exp(-speed * dt))
@@ -72,6 +72,8 @@ export default function Demo({ id, name, avoid, brief }) {
       }
       if (!l.dirty) return
       l.dirty = false
+      // Under 25 pictures a second for most of the first 60: draw with fewer dots. Long gaps are the page being away.
+      if (drawn < 60 && gone < 250) { if (gone > 40) slow++; if (++drawn === 60) { if (slow > 40) figure.ease(); else drawn = slow = 0 } }
 
       const m = motionAt(id, l.seconds)
       setPhase(m.phase)

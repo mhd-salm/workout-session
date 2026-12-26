@@ -4,7 +4,12 @@ import { countDone, dateKey, fromKey, lastTime, sessionDone, weekOf, weekday } f
 import { DEFAULT_KG } from './plan.js'
 import { NAMES, musclesOf, peakOf } from './tension.js'
 
-const days = (data) => Object.keys(data.sessions).filter((k) => sessionDone(data.sessions[k]) > 0).sort()
+// Days with something logged, oldest first. Kept per log, because one screen asks for it many times.
+const known = new WeakMap()
+const days = ({ sessions }) => {
+  if (!known.has(sessions)) known.set(sessions, Object.keys(sessions).filter((k) => sessionDone(sessions[k]) > 0).sort())
+  return known.get(sessions)
+}
 const kgFor = (s, ex) => (ex.load === 'body' ? 0 : s.kg?.[ex.id] ?? DEFAULT_KG)
 
 // Kilos lifted in one exercise on one day: both dumbbells, and both sides, count.

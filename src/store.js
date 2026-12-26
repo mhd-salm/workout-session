@@ -3,7 +3,9 @@ import { DEFAULT_KG, DEFAULT_REST, EQUIPMENT, EXERCISE_IDS, PRESETS, STAGE_IDS }
 
 const KEY = 'gym.v1'
 // What the person can change about the programme. The newest of each wins.
-const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00', plan: null, owned: [], sore: {}, easyFrom: [], easyAsked: null, voice: false, pairs: false }
+const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00', plan: null, owned: [], sore: {}, easyFrom: [], easyAsked: null, voice: false, pairs: false, colour: 'blue', mode: 'auto' }
+export const COLOURS = [['blue', 'Blue'], ['green', 'Green'], ['violet', 'Violet'], ['rose', 'Rose']]
+export const MODES = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
 const EMPTY = { ...SETTINGS, settingsAt: 0, stamps: null, sessions: {}, body: {}, protein: {}, cardio: {} }
 
 // sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, swap: { plannedId: exerciseId }, minutes: 15 | 30 | 45, feel: { exerciseId: 'easy' | 'right' | 'hard' }, rate: the same for the whole workout, cooled, light: true when done in an easy week that was ended early } }
@@ -19,6 +21,7 @@ const EMPTY = { ...SETTINGS, settingsAt: 0, stamps: null, sessions: {}, body: {}
 // voice:    whether the guided workout talks
 // protein:  { 'YYYY-MM-DD': { at, ok } }, whether that day had enough
 // cardio:   { 'YYYY-MM-DD': { at, brisk, hard } }, minutes that day
+// colour, mode: how the app looks, applied by `paint` in index.html
 // pairs:    whether the guided workout alternates between two exercises, see pairs.js
 // workouts: { id: { name, items: [exerciseId], warm, gone } }, changes to built-in ones or new ones
 // plan:     null, or { age: 'under18' | 'adult' | 'over64', lower, goal, stages: [{ id, from, weight }] }, the personal plan in coach.js
@@ -51,6 +54,12 @@ export function useStore() {
       setSaveFailed(true)
     }
   }, [data])
+  // Another tab saved something. Without this, the next change here would write over it.
+  useEffect(() => {
+    const other = (e) => { if (e.key === KEY && e.newValue) setData(load()) }
+    addEventListener('storage', other)
+    return () => removeEventListener('storage', other)
+  }, [])
   return [data, setData, saveFailed]
 }
 
@@ -114,7 +123,7 @@ export function checkData(b) {
   const weight = (x) => Number.isFinite(x) && x > 0 && x <= 200
   need(Object.hasOwn(EQUIPMENT, d.equipment) && PRESETS.includes(d.dumbbell) && each(d.kg, weight) && each(d.moreSets, (m) => isObject(m) && weight(m.kg) && Number.isInteger(m.sets) && m.sets > 0))
   const day = (x) => typeof x === 'string' && DAY.test(x)
-  need(Array.isArray(d.owned) && d.owned.every((kg, i) => PRESETS.includes(kg) && (i === 0 || kg > d.owned[i - 1])) && each(d.sore, day) && Array.isArray(d.easyFrom) && d.easyFrom.every(day) && (d.easyAsked === null || day(d.easyAsked)) && typeof d.voice === 'boolean' && typeof d.pairs === 'boolean' && (d.stamps === null || numbers(d.stamps)))
+  need(Array.isArray(d.owned) && d.owned.every((kg, i) => PRESETS.includes(kg) && (i === 0 || kg > d.owned[i - 1])) && each(d.sore, day) && Array.isArray(d.easyFrom) && d.easyFrom.every(day) && (d.easyAsked === null || day(d.easyAsked)) && typeof d.voice === 'boolean' && typeof d.pairs === 'boolean' && COLOURS.some(([id]) => id === d.colour) && MODES.some(([id]) => id === d.mode) && (d.stamps === null || numbers(d.stamps)))
   need(Object.keys(d.protein).every(day) && each(d.protein, (p) => isObject(p) && Number.isFinite(p.at) && typeof p.ok === 'boolean'))
   need(Object.keys(d.cardio).every(day) && each(d.cardio, (c) => numbers(c) && c.brisk >= 0 && c.hard >= 0))
   need(Number.isFinite(d.settingsAt) && /^\d{2}:\d{2}$/.test(d.remindAt))
