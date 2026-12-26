@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { GOALS, SOURCES, STAGES, changesSince, coach, nextStage, startPlan, verdict } from './coach'
 import { measuresAt } from './shape'
+import { cardioWeek } from './stats'
 import { change, fromKey } from './store'
 
 const shortDate = (key) => fromKey(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
@@ -78,9 +79,9 @@ function Setup({ data, setData, today, onDone }) {
     const f = new FormData(e.target), typed = numbersIn(e.target, ['height', 'weight', 'waist'])
     // Numbers already saved are only stamped again when they were changed.
     const entry = Object.fromEntries(Object.entries(typed).filter(([k, v]) => v !== m[k]))
-    setData((d) => {
+    change(setData)((d) => {
       const body = Object.keys(entry).length ? { ...d.body, [today]: { ...d.body[today], ...entry, at: Date.now() } } : d.body
-      return { ...d, body, plan: startPlan({ ...d, body }, { age: f.get('age'), lower: f.get('lower') === 'on', goal: f.get('goal') }, today), settingsAt: Date.now() }
+      return { body, plan: startPlan({ ...d, body }, { age: f.get('age'), lower: f.get('lower') === 'on', goal: f.get('goal') }, today) }
     })
     onDone()
   }
@@ -131,7 +132,8 @@ export function CoachPanel({ data, setData, today }) {
       <p className="harder now">{c.advice}</p>
       <dl className="form">
         <div><dt>Train</dt><dd>{c.stage === 'start' ? '2 sets of each exercise. Move on after 2 weeks and 6 workouts.' : c.stage === 'build' ? 'All your usual sets, plus one more on the first two exercises from week 3.' : 'All your usual sets. When every set reaches the top of its reps, go heavier or harder.'}</dd></div>
-        <div><dt>Move</dt><dd>Brisk walking or other cardio, {c.walk} minutes this week.</dd></div>
+        <div><dt>Move</dt><dd>Brisk walking or other cardio, {c.walk} minutes this week. You have done {cardioWeek(data, today).minutes}.</dd></div>
+        {data.plan.age === 'over64' && <div><dt>Balance</dt><dd>On 3 days a week, stand on one leg beside a wall or worktop for up to 30 seconds, 3 times each side. It helps prevent falls.</dd></div>}
         {c.food && <div><dt>Eat</dt><dd>{c.food}</dd></div>}
       </dl>
       <details><summary>Where this comes from</summary>

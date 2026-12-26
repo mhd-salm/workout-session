@@ -5,7 +5,9 @@
 // unit:   'reps' (default) or 'sec' for timed holds
 // side:   true when the count is for each arm or leg
 // rest:   seconds between sets
-// Sets and reps are written for 10 kg dumbbells. `atWeight` adjusts them for others.
+// Sets and reps are written for 10 kg dumbbells, or for `madeFor` when it is given. `atWeight` adjusts them for others.
+//
+// small:  true when it needs a lighter dumbbell than the rest
 //
 // Keep each `id` stable: saved history is stored under it.
 // Technique tips are in forms.js and the 3D positions are in poses.js.
@@ -20,7 +22,7 @@ const EXERCISES = {
   oneArmRow: { name: 'One-arm row', load: 'single', side: true, sets: 4, reps: [10, 20], rest: 60, harder: 'Hold for 2 seconds at the top.' },
   bentRow: { name: 'Bent-over row', load: 'pair', sets: 3, reps: [10, 20], rest: 75, harder: 'Hold the top for 2 seconds and lower for 3.' },
   pullover: { name: 'Floor pullover', load: 'single', sets: 3, reps: [10, 20], rest: 60, harder: 'Take 4 seconds to reach back.' },
-  reverseFly: { name: 'Bent-over T raise', load: 'body', sets: 3, reps: [12, 25], rest: 45, harder: 'Hold a filled water bottle in each hand.' },
+  reverseFly: { name: 'Bent-over T raise', load: 'body', sets: 3, reps: [12, 25], rest: 60, harder: 'Hold a filled water bottle in each hand.' },
   curl: { name: 'Biceps curl', load: 'pair', sets: 3, reps: [8, 15], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
 
   gobletSquat: { name: 'Goblet squat', load: 'single', sets: 4, reps: [12, 25], rest: 75, harder: 'Hold both dumbbells at your shoulders and pause at the bottom.' },
@@ -29,6 +31,7 @@ const EXERCISES = {
   calfRaise: { name: 'Calf raise', load: 'pair', sets: 5, reps: [15, 30], rest: 45, harder: 'Do them one leg at a time, holding one dumbbell.' },
   plank: { name: 'Plank', load: 'body', unit: 'sec', sets: 3, reps: [30, 60], rest: 45, harder: 'Lift one foot, and switch halfway.' },
 
+  lateralRaise: { name: 'Side raise', load: 'pair', sets: 3, reps: [10, 20], rest: 60, madeFor: 5, small: true, harder: 'Take 4 seconds to lower each rep.' },
   hammerCurl: { name: 'Hammer curl', load: 'pair', sets: 3, reps: [8, 15], rest: 60, harder: 'Pause for 2 seconds halfway up.' },
   closePushUp: { name: 'Close-grip push-up', load: 'body', sets: 3, reps: [6, 15], rest: 60, harder: 'Take 4 seconds to lower each rep.' },
 
@@ -36,8 +39,8 @@ const EXERCISES = {
   hipThrust: { name: 'One-leg glute bridge', load: 'single', side: true, sets: 3, reps: [10, 20], rest: 60, harder: 'Hold the top for 3 seconds.' },
   frontSquat: { name: 'Two-dumbbell squat', load: 'pair', sets: 4, reps: [8, 20], rest: 90, harder: 'Pause for 3 seconds at the bottom.' },
   weightCalf: { name: 'One-leg calf raise with dumbbell', load: 'single', side: true, sets: 4, reps: [10, 20], rest: 45, harder: 'Stand on the edge of a step so your heel drops lower.' },
-  weightCrunch: { name: 'Weighted crunch', load: 'single', sets: 4, reps: [10, 20], rest: 45, harder: 'Hold the dumbbell higher, just below your collarbones.' },
-  longCrunch: { name: 'Long-arm crunch', load: 'body', sets: 4, reps: [8, 20], rest: 45, harder: 'Hold a full water bottle in your hands.' },
+  weightCrunch: { name: 'Weighted crunch', load: 'single', sets: 4, reps: [10, 20], rest: 60, harder: 'Hold the dumbbell higher, just below your collarbones.' },
+  longCrunch: { name: 'Long-arm crunch', load: 'body', sets: 4, reps: [8, 20], rest: 60, harder: 'Hold a full water bottle in your hands.' },
   sumoSquat: { name: 'Sumo squat', load: 'single', sets: 3, reps: [10, 20], rest: 60, harder: 'At the bottom, come a quarter of the way up and go back down before you stand.' },
   kneePushUp: { name: 'Knee push-up', load: 'body', sets: 3, reps: [8, 20], rest: 60, harder: 'Take 4 seconds to lower each rep, then try full push-ups.' },
   wallPushUp: { name: 'Wall push-up', load: 'body', sets: 3, reps: [12, 25], rest: 45, harder: 'Step your feet further from the wall, then try knee push-ups.' },
@@ -46,11 +49,11 @@ const EXERCISES = {
   pikePushUp: { name: 'Pike push-up', load: 'body', sets: 4, reps: [5, 12], rest: 90, harder: 'Take 4 seconds to lower each rep.' },
   plankReach: { name: 'Plank reach', load: 'body', side: true, sets: 3, reps: [6, 12], rest: 45, harder: 'Bring your feet closer together.' },
   mountainClimber: { name: 'Mountain climber', load: 'body', unit: 'sec', sets: 3, reps: [20, 45], rest: 45, harder: 'Go faster, keeping your hips still.' },
-  superman: { name: 'Superman', load: 'body', sets: 4, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
+  superman: { name: 'Superman', load: 'body', sets: 4, reps: [10, 20], rest: 60, harder: 'Hold the top for 3 seconds.' },
   doorRow: { name: 'Door frame row', load: 'body', sets: 5, reps: [8, 20], rest: 75, harder: 'Walk your feet further forward so you lean back more.' },
   handCurl: { name: 'Hand-resisted curl', load: 'body', side: true, sets: 4, reps: [8, 15], rest: 45, harder: 'Push down harder with the top hand, or lower for 4 seconds.' },
-  proneRow: { name: 'Floor pull-down', load: 'body', sets: 4, reps: [10, 20], rest: 45, harder: 'Hold the squeeze for 3 seconds.' },
-  snowAngel: { name: 'Reverse snow angel', load: 'body', sets: 4, reps: [8, 15], rest: 45, harder: 'Take 4 seconds each way.' },
+  proneRow: { name: 'Floor pull-down', load: 'body', sets: 4, reps: [10, 20], rest: 60, harder: 'Hold the squeeze for 3 seconds.' },
+  snowAngel: { name: 'Reverse snow angel', load: 'body', sets: 4, reps: [8, 15], rest: 60, harder: 'Take 4 seconds each way.' },
   birdDog: { name: 'Bird dog', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 45, harder: 'Lift the toes of the kneeling leg off the floor.' },
   bodySquat: { name: 'Bodyweight squat', load: 'body', sets: 4, reps: [15, 30], rest: 60, harder: 'Take 4 seconds down and pause for 2 at the bottom.' },
   bodyLunge: { name: 'Reverse lunge, no weight', load: 'body', side: true, sets: 3, reps: [8, 15], rest: 75, harder: 'Wear a backpack with books or full bottles in it.' },
@@ -58,8 +61,8 @@ const EXERCISES = {
   bodyCalf: { name: 'One-leg calf raise', load: 'body', side: true, sets: 5, reps: [10, 25], rest: 45, harder: 'Hold the top for 3 seconds.' },
   wallSit: { name: 'Wall sit', load: 'body', unit: 'sec', sets: 3, reps: [30, 60], rest: 60, harder: 'Lift one heel, and switch halfway.' },
   bodySplit: { name: 'Split squat, no weight', load: 'body', side: true, sets: 4, reps: [8, 20], rest: 60, harder: 'Pause for 2 seconds at the bottom.' },
-  crunch: { name: 'Crunch', load: 'body', sets: 4, reps: [12, 25], rest: 45, harder: 'Hold a dumbbell or a full water bottle on your chest.' },
-  reverseCrunch: { name: 'Reverse crunch', load: 'body', sets: 4, reps: [8, 20], rest: 45, harder: 'Take 4 seconds to lower each rep, with your legs a little straighter.' },
+  crunch: { name: 'Crunch', load: 'body', sets: 4, reps: [12, 25], rest: 60, harder: 'Hold a dumbbell or a full water bottle on your chest.' },
+  reverseCrunch: { name: 'Reverse crunch', load: 'body', sets: 4, reps: [8, 20], rest: 60, harder: 'Take 4 seconds to lower each rep, with your legs a little straighter.' },
   slideCurl: { name: 'Sliding leg curl', load: 'body', sets: 3, reps: [6, 15], rest: 60, harder: 'Take 4 seconds to slide out, then try one leg at a time.' },
   sideLunge: { name: 'Side lunge', load: 'body', side: true, sets: 4, reps: [8, 15], rest: 60, harder: 'Hold a dumbbell or a full bottle at your chest.' },
   bodyBridge: { name: 'One-leg bridge, no weight', load: 'body', side: true, sets: 3, reps: [10, 20], rest: 45, harder: 'Hold the top for 3 seconds.' },
@@ -126,7 +129,7 @@ export const WORKOUTS = [
   workout('push', 'Push', 'Chest, shoulders, triceps', ['floorPress', 'shoulderPress', 'pushUp', 'squeezePress', 'overheadExtension']),
   workout('pull', 'Pull', 'Back, rear shoulders, biceps', ['oneArmRow', 'bentRow', 'pullover', 'reverseFly', 'curl']),
   workout('legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['frontSquat', 'rdl', 'reverseLunge', 'weightCalf', 'reverseCrunch', 'sidePlank']),
-  workout('upper', 'Upper body', 'A bit of everything above the waist', ['shoulderPress', 'oneArmRow', 'floorPress', 'hammerCurl', 'closePushUp']),
+  workout('upper', 'Upper body', 'A bit of everything above the waist', ['shoulderPress', 'oneArmRow', 'floorPress', 'hammerCurl', 'lateralRaise']),
   workout('lower', 'Lower body and core', 'Glutes, hamstrings, inner thighs, abs', ['splitSquat', 'sumoSquat', 'slideCurl', 'sideLunge', 'weightCalf', 'weightCrunch', 'sidePlank']),
 ]
 
@@ -185,7 +188,8 @@ export function library(data, stage) {
     const own = data.custom[id], base = own ?? EXERCISES[id]
     // `figure` is the 3D move shown; an own exercise may have none.
     if (!base) return undefined
-    const kg = onDay ?? data.kg[id] ?? data.dumbbell, fit = atWeight(base, kg, base.madeFor ?? DEFAULT_KG), more = data.moreSets[id]
+    // A `small` move starts with a dumbbell of half the usual weight, when they own one.
+    const kg = onDay ?? data.kg[id] ?? ((base.small && data.owned.findLast((p) => p <= data.dumbbell / 2)) || data.dumbbell), fit = atWeight(base, kg, base.madeFor ?? DEFAULT_KG), more = data.moreSets[id]
     // `fullSets` is what the exercise builds back up to, one set at a time.
     const usual = more?.kg === kg ? Math.max(fit.sets, Math.min(more.sets, base.sets)) : fit.sets, sets = stageSets(stage, usual, base.sets, place)
     return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, usual: base.reps, kg, up: heavier(kg, data.owned), down: lighter(kg, data.owned), sure: data.owned.length > 0, sets, fullSets: stage?.id === 'start' ? sets : base.sets }

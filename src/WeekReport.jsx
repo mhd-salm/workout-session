@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
+import { coach } from './coach'
 import { loadText } from './plan'
-import { trainedDays, weekReport } from './stats'
+import { CARDIO_AIM, trainedDays, weekReport } from './stats'
 import { dateKey, fromKey, weekOf } from './store'
 import { NAMES } from './tension'
 
 const shortDate = (key) => fromKey(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 const amount = (n) => Math.round(n).toLocaleString('en-GB')
-const result = (ex, d) => `${d.best} ${ex.unit === 'sec' ? 'sec' : 'reps'}${ex.load === 'body' ? '' : ` with ${loadText({ ...ex, kg: d.kg })}`}`
+export const result = (ex, d) => `${d.best} ${ex.unit === 'sec' ? 'sec' : 'reps'}${ex.load === 'body' ? '' : ` with ${loadText({ ...ex, kg: d.kg })}`}`
 
 export default function WeekReport({ data, lib, first }) {
   const now = new Date(), thisWeek = dateKey(weekOf(now)[0]), days = trainedDays(data)
@@ -14,6 +15,7 @@ export default function WeekReport({ data, lib, first }) {
   const [back, setBack] = useState(() => (days.some((k) => k >= thisWeek) || days.length === 0 ? 0 : 1))
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7 * back), monday = dateKey(weekOf(day)[0])
   const r = useMemo(() => weekReport(data, lib, fromKey(monday)), [data, lib, monday])
+  const aim = coach(data, dateKey(now))?.walk ?? CARDIO_AIM
   const change = r.kgBefore > 0 && back > 0 ? Math.round((r.kg / r.kgBefore - 1) * 100) : null
   return (
     <section className="panel">
@@ -27,6 +29,7 @@ export default function WeekReport({ data, lib, first }) {
         <div><dt>Workouts</dt><dd>{r.done} <small>of {r.planned}</small></dd></div>
         <div><dt>Sets</dt><dd>{r.sets}</dd></div>
         <div><dt>Lifted</dt><dd>{amount(r.kg)} <small>kg{change !== null && change !== 0 ? `, ${change > 0 ? '+' : '−'}${Math.abs(change)}%` : ''}</small></dd></div>
+        <div><dt>Cardio</dt><dd>{r.cardio} <small>of {aim} min</small></dd></div>
       </dl>
       {r.done === 0 ? <p>No workouts logged this week.</p> : (
         <>

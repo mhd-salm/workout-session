@@ -385,3 +385,12 @@ summary::-webkit-details-marker { display: none; }
   .stepper { grid-template-columns: 40px minmax(0, 1fr) 40px; }
 }
 .set.weight .stepper { grid-column: 2 / -1; }
+.pairs { display: grid; width: 100%; min-height: 48px; margin-bottom: .75rem; padding: .5rem .875rem; text-align: left; font-weight: 400; }
+.pairs b { font-weight: 600; }
+.pairs span { color: var(--soft); font-size: .9375rem; }
+.pairs[aria-pressed='true'] { background: var(--tint); border-color: var(--green); }
+.checkin .progress { margin: 0; }
+.today { align-items: center; }
+.today button { flex: none; }
+.bests { display: grid; gap: .5rem; padding: .75rem; border-radius: 8px; background: var(--tint); }
+.bests > b { font: 600 1.375rem/1.2 var(--display); }

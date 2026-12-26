@@ -14,6 +14,7 @@ const LEVELS = {
   pullover: { back: [0.2, 0.7, 1], chest: [0.2, 0.6, 0.85], triceps: [0.15, 0.4, 0.6], abs: [0.2, 0.4, 0.65] },
   reverseFly: { rearShoulders: [0.1, 0.65, 1], traps: [0.1, 0.5, 0.9], back: [0.1, 0.35, 0.6], lowerBack: 0.45 },
   curl: { biceps: [0.2, 1, 0.65], forearms: [0.35, 0.7, 0.5], abs: 0.2 },
+  lateralRaise: { shoulders: [0.15, 0.75, 1], traps: [0.1, 0.4, 0.7], rearShoulders: [0.1, 0.35, 0.5], forearms: 0.4, abs: 0.2 },
   hammerCurl: { biceps: [0.2, 0.9, 0.6], forearms: [0.4, 0.95, 0.65], abs: 0.2 },
   gobletSquat: { quads: [0.15, 0.7, 1], glutes: [0.1, 0.6, 1], hamstrings: [0.1, 0.3, 0.45], innerThighs: [0.1, 0.4, 0.65], abs: [0.35, 0.5, 0.6], lowerBack: [0.25, 0.4, 0.55] },
   sumoSquat: { glutes: [0.1, 0.65, 1], innerThighs: [0.15, 0.6, 0.95], quads: [0.15, 0.6, 0.9], hamstrings: [0.1, 0.35, 0.5], lowerBack: [0.25, 0.4, 0.5], forearms: 0.45 },

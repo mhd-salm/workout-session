@@ -22,6 +22,7 @@ export const MOTION = {
   pullover: { ...PUSH, lift: 1.1, lower: 2.1, top: 0.5, say: ['Pull back', 'Reach back slowly', 'Stretch'] },
   oneArmRow: ROW, bentRow: ROW, easyRow: ROW,
   reverseFly: { ...ROW, top: 1, say: ['Lift', 'Lower slowly', 'Squeeze'] },
+  lateralRaise: { ...ROW, lift: 0.9, lower: 2.1, top: 0.6, say: ['Raise to the sides', 'Lower slowly', 'Hold'] },
   curl: CURL, hammerCurl: CURL,
   gobletSquat: SQUAT, frontSquat: { ...SQUAT, lower: 3, top: 1 }, sumoSquat: { ...SQUAT, lower: 3, top: 2 }, easySquat: SQUAT, splitSquat: SQUAT, easySplitSquat: SQUAT,
   reverseLunge: { ...SQUAT, lift: 1.15, lower: 1.8, say: ['Drive up', 'Step back and lower', 'Hold'] },

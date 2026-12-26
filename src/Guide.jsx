@@ -5,6 +5,7 @@ import { loadText } from './plan'
 import { beep, speak, unlockSound } from './sound'
 import { advice } from './stats'
 import { countDone, lastTime } from './store'
+import { nextUp, restBetween } from './pairs'
 import Rate from './Rate'
 import Swap, { Offer } from './Swap'
 
@@ -130,7 +131,7 @@ function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer }
 }
 
 // The whole workout, one step at a time. Everything is saved as it happens, so it can be left and continued.
-export default function Guide({ workout, session, past, dayKey, lib, voice, actions, onClose }) {
+export default function Guide({ workout, pairs, session, past, dayKey, lib, voice, actions, onClose }) {
   const { setReps, setKg, setFeel, setRate, addSet, swap, warmedUp, cooled, setVoice } = actions, say = (text) => { if (voice) speak(text) }
   const box = useRef(null), close = useRef(onClose)
   close.current = onClose
@@ -153,18 +154,20 @@ export default function Guide({ workout, session, past, dayKey, lib, voice, acti
   }, [])
 
   const open = (ex) => !skipped.includes(ex.slot) && doneOf(ex) < ex.sets
-  const ex = workout.exercises.find(open)
+  const ex = nextUp(workout.exercises, pairs, open, doneOf), partner = ex && workout.exercises.find((x) => x.slot === pairs[ex.slot] && open(x))
   const index = ex ? Array.from({ length: ex.sets }, (_, i) => session?.sets[ex.id]?.[i] ?? null).indexOf(null) : 0
   const total = workout.exercises.reduce((n, x) => n + x.sets, 0), done = workout.exercises.reduce((n, x) => n + doneOf(x), 0)
   const log = (value) => {
     const last = doneOf(ex) + 1 >= ex.sets, more = !last || workout.exercises.some((x) => x.id !== ex.id && open(x))
     setReps(ex.id, index, value)
-    setRest(more ? { end: Date.now() + ex.rest * 1000, after: last ? ex : null } : { end: 0, after: ex })
+    // What follows once this set counts.
+    const plus = (x) => doneOf(x) + (x === ex), next = nextUp(workout.exercises, pairs, (x) => open(x) && plus(x) < x.sets, plus)
+    setRest(more ? { end: Date.now() + restBetween(workout.exercises, pairs, ex, next) * 1000, after: last ? ex : null, moved: next !== ex } : { end: 0, after: ex })
   }
   const after = rest?.after
   // What the voice says, once each time it changes. The steps of a warm-up or a hold say their own.
-  const line = warm || cooling ? '' : !ex ? 'Workout done. Good work.' : rest ? (after ? `Rest. Next, ${ex.name}.` : 'Rest.')
-    : `${index === 0 ? `${ex.name}. ` : ''}${ex.sets > 1 && index === ex.sets - 1 ? 'Last set.' : `Set ${index + 1} of ${ex.sets}.`} ${aimFor(ex, index)} ${ex.unit === 'sec' ? 'seconds' : 'reps'}${ex.side ? ' each side' : ''}.`
+  const line = warm || cooling ? '' : !ex ? 'Workout done. Good work.' : rest ? (after || rest.moved ? `Rest. Next, ${ex.name}.` : 'Rest.')
+    : `${index === 0 || partner ? `${ex.name}. ` : ''}${ex.sets > 1 && index === ex.sets - 1 ? 'Last set.' : `Set ${index + 1} of ${ex.sets}.`} ${aimFor(ex, index)} ${ex.unit === 'sec' ? 'seconds' : 'reps'}${ex.side ? ' each side' : ''}.`
   useEffect(() => { if (voice && line) speak(line) }, [voice, line])
   useEffect(() => () => speak(''), [])
   const feel = after && (
@@ -187,7 +190,7 @@ export default function Guide({ workout, session, past, dayKey, lib, voice, acti
           <h2 tabIndex={-1}>{done === total ? 'Workout done' : 'That is it for today'}</h2>
           <p>{done} {done === 1 ? 'set' : 'sets'} logged, {Math.max(1, Math.round((Date.now() - began) / 60000))} min in this session.</p>
           {feel}
-          {done > 0 && <Rate workout={workout} session={session} past={past} lib={lib} setRate={setRate} />}
+          {done > 0 && <Rate workout={workout} session={session} past={past} dayKey={dayKey} lib={lib} setRate={setRate} />}
           {skipped.length > 0 && done < total && <button className="plain" onClick={() => setSkipped([])}>Go back to what I skipped</button>}
           {done > 0 && (session?.cooled ? <p>✓ Stretches done</p> : <button className="plain" onClick={() => { unlockSound(); setCooling(true) }}>Stretch for a few minutes</button>)}
           <button className="log" onClick={onClose}>Finish</button>
@@ -195,9 +198,9 @@ export default function Guide({ workout, session, past, dayKey, lib, voice, acti
       ) : (
         <>
           <header>
-            <p>{rest ? (after ? 'Next exercise' : `Next: set ${index + 1} of ${ex.sets}`) : `Set ${index + 1} of ${ex.sets}`}</p>
+            <p>{rest ? (after || rest.moved ? `Next: ${ex.name.toLowerCase()}, set ${index + 1} of ${ex.sets}` : `Next: set ${index + 1} of ${ex.sets}`) : `Set ${index + 1} of ${ex.sets}`}</p>
             <h2 tabIndex={-1}>{ex.name}</h2>
-            <p>{loadText(ex)}</p>
+            <p>{loadText(ex)}{partner && `. Paired with ${partner.name.toLowerCase()}`}</p>
           </header>
           {ex.figure ? <Figure key={ex.figure} id={ex.figure} name={ex.name} /> : <div />}
           <div className="guide-foot">

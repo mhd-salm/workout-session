@@ -76,6 +76,21 @@ export function advice(ex, last) {
   return felt
 }
 
+const better = (a, b) => (b.kg - a.kg || b.best - a.best) > 0, top = (list) => list.reduce((a, b) => (better(a, b) ? b : a))
+// Exercises that went better on one day than on any day before it.
+export function newBests(sessions, exercises, day) {
+  return exercises.flatMap((ex) => {
+    const all = historyOf({ sessions }, ex), old = all.filter((d) => d.key < day), now = all.find((d) => d.key === day)
+    return old.length && now && better(top(old), now) ? [{ ex, from: top(old), to: now }] : []
+  })
+}
+// Cardio from Monday to that day, in brisk minutes. Hard minutes count double, as in the WHO guideline.
+export const CARDIO_AIM = 150
+export function cardioWeek(data, day) {
+  const week = weekOf(fromKey(day)).map(dateKey)
+  return { minutes: Object.entries(data.cardio).reduce((n, [k, c]) => (week.includes(k) && k <= day ? n + c.brisk + 2 * c.hard : n), 0) }
+}
+
 // One week, Monday to Sunday: what was done, which exercises beat every earlier day, and what to aim for.
 export function weekReport(data, lib, day) {
   const week = weekOf(day).map(dateKey), before = weekOf(new Date(day.getFullYear(), day.getMonth(), day.getDate() - 7)).map(dateKey)
@@ -83,7 +98,6 @@ export function weekReport(data, lib, day) {
   const planned = week.filter((k) => (data.sessions[k]?.workoutId ?? lib.week[weekday(fromKey(k))]) !== 'rest').length
   const ids = [...new Set(did(week).flatMap((k) => Object.keys(data.sessions[k].sets).filter((id) => countDone(data.sessions[k].sets[id]))))]
   const exercises = ids.map((id) => lib.exercise(id)).filter(Boolean)
-  const better = (a, b) => (b.kg - a.kg || b.best - a.best) > 0, top = (list) => list.reduce((a, b) => (better(a, b) ? b : a))
   const stronger = exercises.flatMap((ex) => {
     const all = historyOf(data, ex).filter((d) => d.key <= week[6]), old = all.filter((d) => d.key < week[0]), now = all.filter((d) => d.key >= week[0])
     if (!old.length || !now.length) return []
@@ -95,6 +109,6 @@ export function weekReport(data, lib, day) {
   const usual = pastOf(data).sessions
   // Changes worth making first, then plain encouragement to add reps.
   const aims = exercises.map((ex) => ({ ex, tip: advice(ex, lastTime(usual, ex.id, '9999')) })).filter((x) => x.tip).sort((a, b) => !!(b.tip.kg || b.tip.sets || b.tip.harder) - !!(a.tip.kg || a.tip.sets || a.tip.harder)).slice(0, 3)
-  return { from: week[0], to: week[6], done: did(week).length, planned: Math.max(planned, did(week).length), sets: sum(week, (k) => sessionDone(data.sessions[k])), kg: sum(week, (k) => volume(data, lib, k)), kgBefore: sum(before, (k) => volume(data, lib, k)), stronger, low, aims }
+  return { from: week[0], to: week[6], cardio: cardioWeek(data, week[6]).minutes, done: did(week).length, planned: Math.max(planned, did(week).length), sets: sum(week, (k) => sessionDone(data.sessions[k])), kg: sum(week, (k) => volume(data, lib, k)), kgBefore: sum(before, (k) => volume(data, lib, k)), stronger, low, aims }
 }
 export { days as trainedDays }

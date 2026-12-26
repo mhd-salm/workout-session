@@ -14,6 +14,9 @@ export const SOURCES = [
   ['Protein: Morton, 2018', 'https://pubmed.ncbi.nlm.nih.gov/28698222/'],
   ['Adding reps works as well as adding weight: Plotkin, 2022', 'https://pubmed.ncbi.nlm.nih.gov/36199287/'],
   ['Walking and cardio: Jayedi, 2024', 'https://pubmed.ncbi.nlm.nih.gov/39724371/'],
+  ['150 minutes of activity a week, and balance after 65: WHO, 2020', 'https://bjsm.bmj.com/content/54/24/1451'],
+  ['Cardio does not stop muscle growth: Schumann, 2021', 'https://link.springer.com/article/10.1007/s40279-021-01587-7'],
+  ['Pairing exercises saves time: Zhang, 2025', 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12011898/'],
   ['Weighing yourself: Zheng, 2015', 'https://pubmed.ncbi.nlm.nih.gov/26293454/'],
 ]
 export const GOALS = { auto: 'Decide for me', lose: 'Lose fat', build: 'Build muscle', steady: 'Keep my weight, get stronger' }

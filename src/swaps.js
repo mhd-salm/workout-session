@@ -12,6 +12,7 @@ const SWAPS = {
   closePushUp: [['kneePushUp', 'overheadExtension', 'wallPushUp'], ['pikePushUp'], ['overheadExtension', 'squeezePress', 'wallPushUp']],
   shoulderPress: [['kneePushUp', 'wallPushUp'], ['pikePushUp'], ['squeezePress', 'reverseFly', 'wallPushUp']],
   pikePushUp: [['shoulderPress', 'kneePushUp', 'wallPushUp'], ['closePushUp'], ['reverseFly', 'wallPushUp']],
+  lateralRaise: [['reverseFly'], ['shoulderPress', 'pikePushUp'], ['reverseFly', 'proneRow']],
   overheadExtension: [['kneePushUp', 'wallPushUp'], ['closePushUp'], ['closePushUp', 'kneePushUp', 'wallPushUp']],
   oneArmRow: [['doorRow', 'proneRow'], ['bentRow'], ['doorRow', 'proneRow']],
   bentRow: [['oneArmRow', 'doorRow'], [], ['oneArmRow', 'doorRow', 'proneRow']],
@@ -56,7 +57,7 @@ const SWAPS = {
 }
 // Which moves load a joint the most. A sore one sets these aside. A rule of thumb, not a diagnosis.
 const LOADS = {
-  shoulder: ['Shoulder', ['shoulderPress', 'pikePushUp', 'pushUp', 'widePushUp', 'closePushUp', 'overheadExtension', 'pullover', 'snowAngel', 'plankReach', 'mountainClimber', 'sidePlank', 'longCrunch']],
+  shoulder: ['Shoulder', ['shoulderPress', 'lateralRaise', 'pikePushUp', 'pushUp', 'widePushUp', 'closePushUp', 'overheadExtension', 'pullover', 'snowAngel', 'plankReach', 'mountainClimber', 'sidePlank', 'longCrunch']],
   elbow: ['Elbow or wrist', ['pushUp', 'widePushUp', 'closePushUp', 'pikePushUp', 'kneePushUp', 'overheadExtension', 'curl', 'handCurl', 'plankReach', 'mountainClimber', 'birdDog']],
   back: ['Lower back', ['rdl', 'bentRow', 'oneLegHinge', 'superman', 'reverseFly', 'gobletSquat', 'frontSquat', 'sumoSquat', 'crunch', 'weightCrunch', 'longCrunch', 'reverseCrunch']],
   hip: ['Hip', ['sideLunge', 'sumoSquat', 'splitSquat', 'bodySplit', 'reverseLunge', 'bodyLunge', 'mountainClimber']],
