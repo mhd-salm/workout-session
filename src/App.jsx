@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EasyWeek, Missed, Protein, Sore } from './Cards'
 import { CheckIn } from './PersonalPlan'
 import { FEELS, aimFor, aimText, pastOf } from './adapt'
@@ -24,19 +24,32 @@ const Demo = lazy(() => import('./Demo'))
 const longDate = (d) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 const unitOf = (ex) => (ex.unit === 'sec' ? 'sec' : 'reps')
 
+// Drawn as lines on a 24 by 24 grid. Shown when the menu sits at the bottom of a phone.
+const TABS = [
+  ['workout', 'Workout', 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12'],
+  ['progress', 'Progress', 'M4 20h16M7 16v-4M12 16V5M17 16V9'],
+  ['plan', 'Plan', 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4'],
+  ['history', 'History', 'M12 4a8 8 0 1 1 0 16a8 8 0 0 1 0-16M12 8v4l3 2'],
+  ['settings', 'Settings', 'M4 7h8M18 7h2M4 17h2M12 17h8M15 4a3 3 0 1 1 0 6a3 3 0 0 1 0-6M9 14a3 3 0 1 1 0 6a3 3 0 0 1 0-6'],
+]
+
 export default function App() {
   const [data, setData, saveFailed] = useStore()
   const [tab, setTab] = useState('workout')
   const [timer, setTimer] = useState(null)
   const lib = useMemo(() => library(data, stageOn(data.plan, dateKey(new Date()))), [data])
   const cloud = useCloud(data, setData)
+  // Each screen starts at its top.
+  useLayoutEffect(() => { scrollTo(0, 0) }, [tab])
   const shape = useMemo(() => shapeOf(measuresAt(data.body)), [data.body])
 
   return (
     <div className="app">
       <nav className="tabs" aria-label="Main">
-        {[['workout', 'Workout'], ['progress', 'Progress'], ['plan', 'Plan'], ['history', 'History'], ['settings', 'Settings']].map(([id, label]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>
+        {TABS.map(([id, label, icon]) => (
+          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => (tab === id ? scrollTo(0, 0) : setTab(id))}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>{label}
+          </button>
         ))}
       </nav>
       {saveFailed && <p className="warning" role="alert">This browser is blocking storage, so your sets will not be saved.</p>}
@@ -239,6 +252,14 @@ function WarmUp({ steps, done, started, readOnly, onDone, startWork, cool }) {
 function ExerciseList({ workout, session, sessions, dayKey, readOnly, lib, swap, setReps, addSet, setKg, setFeel, startRest, startWork }) {
   const isDone = (ex) => countDone(session?.sets[ex.id]) >= ex.sets
   const [open, setOpen] = useState(() => workout.exercises.find((ex) => !isDone(ex))?.id ?? null)
+  // Closing a long exercise above moves the page, so bring the newly opened one back into view.
+  const list = useRef(null), before = useRef(open)
+  useLayoutEffect(() => {
+    if (before.current === open) return
+    before.current = open
+    const row = list.current.querySelector('h2 [aria-expanded="true"]')?.closest('li'), top = row?.getBoundingClientRect().top
+    if (row && (top < 0 || top > innerHeight * 0.6)) row.scrollIntoView()
+  }, [open])
 
   const log = (ex, index, reps) => {
     const wasLogged = session?.sets[ex.id]?.[index] != null
@@ -251,7 +272,7 @@ function ExerciseList({ workout, session, sessions, dayKey, readOnly, lib, swap,
   }
 
   return (
-    <ol className="exercises">
+    <ol className="exercises" ref={list}>
       {workout.exercises.map((ex) => (
         <Exercise key={ex.id} startWork={startWork} ex={ex} addSet={(n) => addSet(ex, n)} feel={session?.feel?.[ex.id]} setKg={(kg) => setKg(ex.id, kg)} setFeel={(f) => setFeel(ex.id, f)} sets={session?.sets[ex.id]} last={lastTime(sessions, ex.id, dayKey)}
           open={open === ex.id} onToggle={() => setOpen(open === ex.id ? null : ex.id)}

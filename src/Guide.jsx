@@ -67,7 +67,7 @@ function Warm({ steps, onDone, cool, say }) {
   const next = () => { setHolding(false); if (at + 1 === steps.length) onDone(); else setAt(at + 1) }
   return (
     <>
-      <header><p>{cool ? 'Cool-down' : 'Warm-up'}, {at + 1} of {steps.length}</p><h2>{step.name}</h2></header>
+      <header><p>{cool ? 'Cool-down' : 'Warm-up'}, {at + 1} of {steps.length}</p><h2 tabIndex={-1}>{step.name}</h2></header>
       <Figure key={step.id} id={step.id} name={step.name} />
       <div className="guide-foot">
         {holding ? <Hold key={at} say={say} seconds={parseInt(step.amount)} sides={step.sides} onDone={next} onStop={() => setHolding(false)} /> : (
@@ -146,6 +146,7 @@ export default function Guide({ workout, session, past, dayKey, lib, voice, acti
   useEffect(() => {
     const dialog = box.current, leave = () => close.current()
     dialog.showModal()
+    dialog.querySelector('h2')?.focus() // instead of the first button
     history.pushState({ guide: true }, '')
     addEventListener('popstate', leave)
     return () => { removeEventListener('popstate', leave); dialog.close(); if (history.state?.guide) history.back() }
@@ -183,7 +184,7 @@ export default function Guide({ workout, session, past, dayKey, lib, voice, acti
       </div>
       {cooling ? <Warm key="cool" cool say={say} steps={workout.cool} onDone={() => { cooled(); setCooling(false) }} /> : warm ? <Warm say={say} steps={workout.warmup} onDone={() => { warmedUp(true); setWarm(false) }} /> : !ex ? (
         <div className="guide-end">
-          <h2>{done === total ? 'Workout done' : 'That is it for today'}</h2>
+          <h2 tabIndex={-1}>{done === total ? 'Workout done' : 'That is it for today'}</h2>
           <p>{done} {done === 1 ? 'set' : 'sets'} logged, {Math.max(1, Math.round((Date.now() - began) / 60000))} min in this session.</p>
           {feel}
           {done > 0 && <Rate workout={workout} session={session} past={past} lib={lib} setRate={setRate} />}
@@ -195,7 +196,7 @@ export default function Guide({ workout, session, past, dayKey, lib, voice, acti
         <>
           <header>
             <p>{rest ? (after ? 'Next exercise' : `Next: set ${index + 1} of ${ex.sets}`) : `Set ${index + 1} of ${ex.sets}`}</p>
-            <h2>{ex.name}</h2>
+            <h2 tabIndex={-1}>{ex.name}</h2>
             <p>{loadText(ex)}</p>
           </header>
           {ex.figure ? <Figure key={ex.figure} id={ex.figure} name={ex.name} /> : <div />}
