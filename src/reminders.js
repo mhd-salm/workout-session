@@ -1,6 +1,6 @@
 // A calendar file with one repeating event per training day. Works with phone and computer calendars.
 import { DAYS } from './plan.js'
-import { dateKey, weekday } from './store.js'
+import { dateKey, saveFile, weekday } from './store.js'
 
 const plain = (text) => text.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, ' ')
 
@@ -18,9 +18,5 @@ export function calendarFile(lib, time, now = new Date()) {
 }
 
 export function downloadReminders(lib, time) {
-  const url = URL.createObjectURL(new Blob([calendarFile(lib, time)], { type: 'text/calendar' })), link = document.createElement('a')
-  link.href = url
-  link.download = 'workout-reminders.ics'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  saveFile('workout-reminders.ics', calendarFile(lib, time), 'text/calendar')
 }

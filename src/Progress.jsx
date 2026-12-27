@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { CoachPanel } from './PersonalPlan'
 import { loadText } from './plan'
 import { addPhoto, listPhotos, removePhoto } from './photos'
+import { badges } from './badges'
 import { historyOf, records, streak, trainedDays, volume, weekMuscles } from './stats'
 import { measuresAt, shapeOf } from './shape'
 import { dateKey, fromKey, weekOf } from './store'
@@ -15,7 +16,7 @@ const ENOUGH = 10 // sets a week for each muscle
 
 export default function Progress({ data, setData, lib }) {
   const today = dateKey(new Date()), all = trainedDays(data)
-  const monthAgo = dateKey(new Date(Date.now() - 29 * 864e5)), recent = all.filter((k) => k >= monthAgo && k <= today)
+  const now = new Date(), monthAgo = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), recent = all.filter((k) => k >= monthAgo && k <= today)
   const weeks = streak(data)
   return (
     <>
@@ -33,6 +34,7 @@ export default function Progress({ data, setData, lib }) {
         <CoachPanel data={data} setData={setData} today={today} />
         <WeekMap data={data} lib={lib} />
         <Lifts data={data} lib={lib} />
+        {all.length > 0 && <Badges data={data} lib={lib} />}
         <Body data={data} setData={setData} today={today} />
         <Calendar trained={new Set(all)} today={today} />
         <Photos />
@@ -60,6 +62,22 @@ function WeekMap({ data, lib }) {
       </ul>
       {missed.length > 0 && missed.length < Object.keys(NAMES).length && <p><b>Needs more work:</b> {missed.map((m) => NAMES[m].toLowerCase()).join(', ')}.</p>}
       <small>Helping muscles count as part of a set, so these are estimates.</small>
+    </section>
+  )
+}
+
+function Badges({ data, lib }) {
+  const tracks = useMemo(() => badges(data, lib), [data, lib]), short = (n) => (n >= 1000 ? `${n / 1000}k` : n)
+  return (
+    <section className="panel">
+      <h2>Badges</h2>
+      {tracks.map((t) => (
+        <div className="track" key={t.id}>
+          <p><b>{t.name}</b> {t.next ? `${amount(Math.round(t.value))} of ${amount(t.next)} for the next` : 'Every badge earned'}</p>
+          <ul>{t.steps.map((s) => <li key={s} className={s <= t.value ? 'won' : undefined}><span aria-hidden="true">{s <= t.value ? '✓ ' : ''}{short(s)}</span><span className="unseen">{amount(s)}, {s <= t.value ? 'earned' : 'not yet'}</span></li>)}</ul>
+        </div>
+      ))}
+      <small>Weeks in a row shows your best run so far.</small>
     </section>
   )
 }

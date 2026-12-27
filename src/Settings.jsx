@@ -1,7 +1,7 @@
 import { PRESETS, loadText, matching } from './plan'
 import { target } from './PlanScreen'
 import { useInstall } from './install'
-import { COLOURS, MODES, change, countDone, dateKey, sessionDone } from './store'
+import { COLOURS, MODES, RESTS, change, countDone, dateKey, sessionDone } from './store'
 
 function Install() {
   const { ask, installed } = useInstall()
@@ -61,6 +61,16 @@ export default function Settings({ data, setData, lib }) {
             {MODES.map(([id, name]) => <button key={id} aria-pressed={data.mode === id} onClick={() => set(() => ({ mode: id }))}>{name}</button>)}
           </div>
           <p>Auto follows your phone or computer.</p>
+        </section>
+
+        <section className="panel">
+          <h2>Rest and sound</h2>
+          <div className="feel" role="group" aria-label="Rest between sets">
+            <span>Rest between sets</span>
+            {RESTS.map(([x, name]) => <button key={x} aria-pressed={data.restLength === x} onClick={() => set(() => ({ restLength: x }))}>{name}</button>)}
+          </div>
+          <p>Normal suits most people. Longer rests help when a set leaves you out of breath.</p>
+          <label className="check"><input type="checkbox" checked={data.sound} onChange={(e) => { const sound = e.target.checked; set(() => ({ sound })) }} /> Beep when a timer ends</label>
         </section>
 
         <section className="panel">

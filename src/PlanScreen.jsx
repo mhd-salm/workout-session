@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { DAYS, EXERCISE_IDS, WARM_CHOICES, loadText } from './plan'
+import Library from './Library'
+import { DAYS, EXERCISE_IDS, WARM_CHOICES, WEEKS, loadText, matching } from './plan'
 import { downloadReminders } from './reminders'
 import { change } from './store'
 
@@ -7,22 +8,30 @@ const newId = (kind) => `${kind}-${Date.now().toString(36)}`
 export const target = (ex) => `${ex.sets} sets of ${ex.reps[0]} to ${ex.reps[1]} ${ex.unit === 'sec' ? 'sec' : 'reps'}${ex.side ? ' each side' : ''}`
 
 export default function Plan({ data, setData, lib }) {
-  const set = change(setData)
+  const set = change(setData), [looking, setLooking] = useState(false)
+  const look = (on) => { setLooking(on); scrollTo(0, 0) }
   const setWorkout = (id, patch) => set((d) => {
     const w = lib.workout(id)
     return { workouts: { ...d.workouts, [id]: { name: w.name, items: w.exercises.map((ex) => ex.id), ...d.workouts[id], ...patch } } }
   })
   const rest = lib.week.filter((id) => id === 'rest').length
   const addWorkout = () => set((d) => ({ workouts: { ...d.workouts, [newId('workout')]: { name: 'My workout', items: [], warm: 'push' } } }))
+  if (looking) return <Library data={data} setData={setData} lib={lib} addTo={(id, items) => setWorkout(id, { items })} onClose={() => look(false)} />
   return (
     <>
       <header className="day">
         <h1>Your plan</h1>
         <p>Pick a workout for each day, change what is in it, or build your own.</p>
+        <button className="log browse" onClick={() => look(true)}>Browse all exercises</button>
       </header>
       <div className="panels">
         <section className="panel">
           <h2>Your week</h2>
+          <p>How many days can you train? Pick one to start from, then change any day.</p>
+          <div className="starts" role="group" aria-label="Training days a week">
+            {WEEKS.map(([days, , ids]) => <button key={days} className="plain" aria-pressed={ids.every((id, i) => matching(id, data.equipment) === lib.week[i])} onClick={() => set(() => ({ week: ids }))}>{days} days</button>)}
+          </div>
+          {WEEKS.map(([days, what, ids]) => ids.every((id, i) => matching(id, data.equipment) === lib.week[i]) && <p key={days}><b>{what}.</b></p>)}
           {DAYS.map((day, i) => (
             <label className="field row" key={day}>{day}
               <select value={lib.week[i]} onChange={(e) => set(() => ({ week: lib.week.map((id, k) => (k === i ? e.target.value : id)) }))}>

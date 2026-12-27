@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import { FEELS, adapt, aimText } from './adapt'
+import Note from './Note'
+import { share } from './share'
 import { advice, newBests } from './stats'
 import { countDone, lastTime } from './store'
 import { result } from './WeekReport'
@@ -11,8 +14,8 @@ const WHY = {
 }
 
 // Asks how the whole workout felt, then shows what that changes.
-export default function Rate({ workout, session, past, dayKey, lib, setRate }) {
-  const rate = session?.rate
+export default function Rate({ workout, session, past, dayKey, lib, setRate, setNote, earned, text }) {
+  const rate = session?.rate, [told, setTold] = useState('')
   // An easy week does not count towards later goals.
   const light = workout.exercises.some((ex) => ex.light)
   const next = !rate || light ? [] : workout.exercises.filter((ex) => countDone(session.sets[ex.id])).map((x) => {
@@ -23,6 +26,7 @@ export default function Rate({ workout, session, past, dayKey, lib, setRate }) {
   return (
     <section className="rate">
       {bests.length > 0 && <div className="bests"><b>{bests.length === 1 ? 'New best today' : `${bests.length} new bests today`}</b><ul className="wins">{bests.map(({ ex, from, to }) => <li key={ex.id}><b>{ex.name}</b><span>{result(ex, to)}, up from {result(ex, from)}</span></li>)}</ul></div>}
+      {earned.length > 0 && <div className="bests"><b>{earned.length === 1 ? 'New badge' : 'New badges'}</b><p>{earned.join(', ')}</p></div>}
       <div className="feel" role="group" aria-label="How was the whole workout?">
         <span><b>How was the whole workout?</b></span>
         {FEELS.map(([id, label]) => <button key={id} aria-pressed={rate === id} onClick={() => setRate(id)}>{label}</button>)}
@@ -35,6 +39,9 @@ export default function Rate({ workout, session, past, dayKey, lib, setRate }) {
           {Object.keys(session.feel ?? {}).length > 0 && <p>Exercises you rated on their own follow that answer instead.</p>}
         </details>
       )}
+      <Note label="Note about this workout" placeholder="Slept badly, felt strong, short on time…" value={session?.note} save={setNote} />
+      <button className="plain" onClick={async () => setTold(await share(text()))}>Share this workout</button>
+      {told && <p role="status">{told}</p>}
     </section>
   )
 }

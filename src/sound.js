@@ -1,5 +1,6 @@
 // Phones only play sound once a tap has started it, so buttons call `unlockSound` first.
-let ctx
+let ctx, muted = false
+export const mute = (off) => { muted = off }
 export function unlockSound() {
   try {
     ctx ??= new AudioContext()
@@ -8,7 +9,7 @@ export function unlockSound() {
 }
 
 export function beep(pitch = 880, length = 0.35) {
-  if (!ctx) return
+  if (!ctx || muted) return
   try {
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()

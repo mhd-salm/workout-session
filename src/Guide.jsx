@@ -4,8 +4,10 @@ import { FORMS } from './forms'
 import { loadText } from './plan'
 import { beep, speak, unlockSound } from './sound'
 import { advice } from './stats'
+import { minutesSpent } from './share'
 import { countDone, lastTime } from './store'
 import { nextUp, restBetween } from './pairs'
+import Note from './Note'
 import Rate from './Rate'
 import Swap, { Offer } from './Swap'
 
@@ -88,7 +90,7 @@ function Warm({ steps, onDone, cool, say }) {
   )
 }
 
-function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer }) {
+function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer, note, setNote }) {
   const suggested = aimFor(ex, index)
   const [value, setValue] = useState(suggested)
   const [holding, setHolding] = useState(false)
@@ -110,6 +112,7 @@ function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer }
         <button aria-label={`More ${unit}`} onClick={() => setValue(value + by)}>+</button>
       </div>
       <p className="hint">{ex.aim ? `Aim for ${suggested}.` : `Aim for ${ex.reps[0]} to ${ex.reps[1]}.`}{last && ` Last time: ${last.sets.map((r) => r ?? '–').join(', ')}.`}</p>
+      {note && <p className="said">{note}</p>}
       {timed
         ? <><button className="log" onClick={() => { unlockSound(); setHolding(true) }}>Start {value} sec</button><button className="plain" onClick={() => log(value)}>I did it without the timer</button></>
         : <button className="log" onClick={() => { unlockSound(); log(value) }}>Done</button>}
@@ -124,6 +127,7 @@ function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer }
           </div>
         )}
         {swapper}
+        <Note label="Your note for this exercise" placeholder="For example: feet against the sofa" value={note} save={setNote} />
         <button className="plain" onClick={skip}>Skip this exercise</button>
       </details>
     </>
@@ -131,8 +135,8 @@ function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer }
 }
 
 // The whole workout, one step at a time. Everything is saved as it happens, so it can be left and continued.
-export default function Guide({ workout, pairs, session, past, dayKey, lib, voice, actions, onClose }) {
-  const { setReps, setKg, setFeel, setRate, addSet, swap, warmedUp, cooled, setVoice } = actions, say = (text) => { if (voice) speak(text) }
+export default function Guide({ workout, pairs, session, past, dayKey, lib, voice, notes, rating, actions, onClose }) {
+  const { setReps, setKg, setFeel, setRate, addSet, swap, warmedUp, cooled, setVoice, setExNote } = actions, say = (text) => { if (voice) speak(text) }
   const box = useRef(null), close = useRef(onClose)
   close.current = onClose
   const doneOf = (ex) => countDone(session?.sets[ex.id])
@@ -140,7 +144,6 @@ export default function Guide({ workout, pairs, session, past, dayKey, lib, voic
   const [rest, setRest] = useState(null) // { end, after }, where after is an exercise just finished
   const [cooling, setCooling] = useState(false)
   const [skipped, setSkipped] = useState([])
-  const [began] = useState(Date.now)
   useAwake()
 
   // The phone's back button leaves the guide instead of the app.
@@ -188,9 +191,9 @@ export default function Guide({ workout, pairs, session, past, dayKey, lib, voic
       {cooling ? <Warm key="cool" cool say={say} steps={workout.cool} onDone={() => { cooled(); setCooling(false) }} /> : warm ? <Warm say={say} steps={workout.warmup} onDone={() => { warmedUp(true); setWarm(false) }} /> : !ex ? (
         <div className="guide-end">
           <h2 tabIndex={-1}>{done === total ? 'Workout done' : 'That is it for today'}</h2>
-          <p>{done} {done === 1 ? 'set' : 'sets'} logged, {Math.max(1, Math.round((Date.now() - began) / 60000))} min in this session.</p>
+          <p>{done} {done === 1 ? 'set' : 'sets'} logged{minutesSpent(session) > 0 && `, about ${minutesSpent(session)} min`}.</p>
           {feel}
-          {done > 0 && <Rate workout={workout} session={session} past={past} dayKey={dayKey} lib={lib} setRate={setRate} />}
+          {done > 0 && <Rate workout={workout} session={session} past={past} dayKey={dayKey} lib={lib} setRate={setRate} {...rating} />}
           {skipped.length > 0 && done < total && <button className="plain" onClick={() => setSkipped([])}>Go back to what I skipped</button>}
           {done > 0 && (session?.cooled ? <p>✓ Stretches done</p> : <button className="plain" onClick={() => { unlockSound(); setCooling(true) }}>Stretch for a few minutes</button>)}
           <button className="log" onClick={onClose}>Finish</button>
@@ -215,6 +218,7 @@ export default function Guide({ workout, pairs, session, past, dayKey, lib, voic
               </>
             ) : (
               <Work say={say} key={`${ex.id}-${index}-${ex.kg}`} ex={ex} index={index} last={lastTime(past.sessions, ex.id, dayKey)} log={log} setKg={setKg} addSet={addSet}
+                note={notes[ex.id]} setNote={(text) => setExNote(ex.id, text)}
                 skip={() => setSkipped([...skipped, ex.slot])}
                 offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} sore={workout.sore} swap={swap} />}
                 swapper={<Swap key={ex.id} ex={ex} lib={lib} taken={workout.taken} sore={workout.sore} swap={swap} />} />

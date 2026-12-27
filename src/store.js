@@ -3,12 +3,13 @@ import { DEFAULT_KG, DEFAULT_REST, EQUIPMENT, EXERCISE_IDS, PRESETS, STAGE_IDS }
 
 const KEY = 'gym.v1'
 // What the person can change about the programme. The newest of each wins.
-const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00', plan: null, owned: [], sore: {}, easyFrom: [], easyAsked: null, voice: false, pairs: false, colour: 'blue', mode: 'auto' }
+const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00', plan: null, owned: [], sore: {}, easyFrom: [], easyAsked: null, voice: false, pairs: false, colour: 'blue', mode: 'auto', notes: {}, restLength: 1, sound: true }
 export const COLOURS = [['blue', 'Blue'], ['green', 'Green'], ['violet', 'Violet'], ['rose', 'Rose']]
+export const RESTS = [[0.7, 'Shorter'], [1, 'Normal'], [1.4, 'Longer']]
 export const MODES = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
 const EMPTY = { ...SETTINGS, settingsAt: 0, stamps: null, sessions: {}, body: {}, protein: {}, cardio: {} }
 
-// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, swap: { plannedId: exerciseId }, minutes: 15 | 30 | 45, feel: { exerciseId: 'easy' | 'right' | 'hard' }, rate: the same for the whole workout, cooled, light: true when done in an easy week that was ended early } }
+// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, swap: { plannedId: exerciseId }, minutes: 15 | 30 | 45, feel: { exerciseId: 'easy' | 'right' | 'hard' }, rate: the same for the whole workout, cooled, light: true when done in an easy week that was ended early, note, spent: seconds, last: when a set was last logged, cleared: true once deleted } }
 // body:     { 'YYYY-MM-DD': { at, height, weight, waist, chest, arm, thigh } }
 // week:     seven workout ids or 'rest', Monday first; null follows restDays
 // equipment: 'dumbbells' or 'none', which decides the ready-made workouts
@@ -23,6 +24,8 @@ const EMPTY = { ...SETTINGS, settingsAt: 0, stamps: null, sessions: {}, body: {}
 // cardio:   { 'YYYY-MM-DD': { at, brisk, hard } }, minutes that day
 // colour, mode: how the app looks, applied by `paint` in index.html
 // pairs:    whether the guided workout alternates between two exercises, see pairs.js
+// notes:    { exerciseId: text }, their own reminder for an exercise
+// restLength: what every rest is multiplied by; sound: whether timers beep
 // workouts: { id: { name, items: [exerciseId], warm, gone } }, changes to built-in ones or new ones
 // plan:     null, or { age: 'under18' | 'adult' | 'over64', lower, goal, stages: [{ id, from, weight }] }, the personal plan in coach.js
 // `at`, `settingsAt` and `stamps` (one time per setting, null before the first change) say when something was last changed, so two devices can be combined.
@@ -32,7 +35,8 @@ export const change = (setData) => (fn) => setData((d) => {
   const next = fn(d), now = Date.now()
   return { ...d, ...next, settingsAt: now, stamps: Object.fromEntries(Object.keys(SETTINGS).map((k) => [k, k in next ? now : stampOf(d, k)])) }
 })
-const stampOf = (d, key) => d.stamps?.[key] ?? d.settingsAt ?? 0
+// A copy from before a setting existed has stamps without it, and must not win with an empty value.
+const stampOf = (d, key) => (d.stamps ? d.stamps[key] : d.settingsAt) ?? 0
 
 function load() {
   try {
@@ -96,13 +100,18 @@ export function lastTime(sessions, exerciseId, beforeKey) {
 
 // Downloads everything the app has saved as one JSON file.
 export function exportData(data) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-  const link = document.createElement('a')
+  saveFile(`gym-backup-${dateKey(new Date())}.json`, JSON.stringify(data, null, 2), 'application/json')
+}
+export function saveFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type })), link = document.createElement('a')
   link.href = url
-  link.download = `gym-backup-${dateKey(new Date())}.json`
+  link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+// A day with its workout deleted. The empty lists tell other devices to delete it too.
+export const emptied = (s) => ({ workoutId: s.workoutId, sets: Object.fromEntries(Object.keys(s.sets).map((id) => [id, []])), warmedUp: false, cleared: true, at: Date.now() })
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 
@@ -116,14 +125,14 @@ export function checkData(b) {
   need(isObject(b) && isObject(b.sessions))
   need(Array.isArray(b.restDays) && b.restDays.length === 2 && new Set(b.restDays).size === 2 && b.restDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))
   need(Object.entries(b.sessions).every(([key, s]) => DAY.test(key) && typeof s?.workoutId === 'string' && numbers(s.kg ?? {}) &&
-    each(s.swap ?? {}, (x) => typeof x === 'string') && [undefined, null, 15, 30, 45].includes(s.minutes) && [undefined, null, 'easy', 'right', 'hard'].includes(s.rate) && each(s.feel ?? {}, (f) => typeof f === 'string') && each(s.sets, (sets) => Array.isArray(sets) && sets.every((r) => r === null || Number.isFinite(r)))))
+    each(s.swap ?? {}, (x) => typeof x === 'string') && [undefined, null, 15, 30, 45].includes(s.minutes) && [undefined, null, 'easy', 'right', 'hard'].includes(s.rate) && each(s.feel ?? {}, (f) => typeof f === 'string') && typeof (s.note ?? '') === 'string' && Number.isFinite(s.spent ?? 0) && Number.isFinite(s.last ?? 0) && each(s.sets, (sets) => Array.isArray(sets) && sets.every((r) => r === null || Number.isFinite(r)))))
   // Older backups have none of these.
   const d = { ...EMPTY, ...b }
   need(d.week === null || (Array.isArray(d.week) && d.week.length === 7 && d.week.every((x) => typeof x === 'string')))
   const weight = (x) => Number.isFinite(x) && x > 0 && x <= 200
   need(Object.hasOwn(EQUIPMENT, d.equipment) && PRESETS.includes(d.dumbbell) && each(d.kg, weight) && each(d.moreSets, (m) => isObject(m) && weight(m.kg) && Number.isInteger(m.sets) && m.sets > 0))
   const day = (x) => typeof x === 'string' && DAY.test(x)
-  need(Array.isArray(d.owned) && d.owned.every((kg, i) => PRESETS.includes(kg) && (i === 0 || kg > d.owned[i - 1])) && each(d.sore, day) && Array.isArray(d.easyFrom) && d.easyFrom.every(day) && (d.easyAsked === null || day(d.easyAsked)) && typeof d.voice === 'boolean' && typeof d.pairs === 'boolean' && COLOURS.some(([id]) => id === d.colour) && MODES.some(([id]) => id === d.mode) && (d.stamps === null || numbers(d.stamps)))
+  need(Array.isArray(d.owned) && d.owned.every((kg, i) => PRESETS.includes(kg) && (i === 0 || kg > d.owned[i - 1])) && each(d.sore, day) && Array.isArray(d.easyFrom) && d.easyFrom.every(day) && (d.easyAsked === null || day(d.easyAsked)) && typeof d.voice === 'boolean' && typeof d.pairs === 'boolean' && typeof d.sound === 'boolean' && RESTS.some(([x]) => x === d.restLength) && each(d.notes, (x) => typeof x === 'string') && COLOURS.some(([id]) => id === d.colour) && MODES.some(([id]) => id === d.mode) && (d.stamps === null || numbers(d.stamps)))
   need(Object.keys(d.protein).every(day) && each(d.protein, (p) => isObject(p) && Number.isFinite(p.at) && typeof p.ok === 'boolean'))
   need(Object.keys(d.cardio).every(day) && each(d.cardio, (c) => numbers(c) && c.brisk >= 0 && c.hard >= 0))
   need(Number.isFinite(d.settingsAt) && /^\d{2}:\d{2}$/.test(d.remindAt))
@@ -150,7 +159,7 @@ export function mergeBackup(ours, theirs) {
     if (!a || same(a, b)) { sessions[key] = a ?? b; continue }
     const [first, last] = (b.at ?? 0) > (a.at ?? 0) ? [a, b] : [b, a]
     const sets = { ...first.sets, ...last.sets }
-    if (!first.at) for (const id in first.sets) if (countDone(first.sets[id]) > countDone(sets[id])) sets[id] = first.sets[id]
+    if (!first.at && !last.cleared) for (const id in first.sets) if (countDone(first.sets[id]) > countDone(sets[id])) sets[id] = first.sets[id]
     const main = sessionDone(last) === 0 && !last.at ? first : last
     sessions[key] = { ...first, ...main, warmedUp: !!(a.warmedUp || b.warmedUp), sets, kg: { ...first.kg, ...last.kg }, feel: { ...first.feel, ...last.feel } }
   }

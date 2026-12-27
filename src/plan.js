@@ -97,10 +97,16 @@ const WARMUPS = {
   upper: [['march', '60 sec'], ['armCircles', '10 forward, 10 back'], ['catCow', '10'], ['wallPushUp', '12'], ['easyPress', '10 slow']],
   lower: [['march', '60 sec'], ['hipCircles', '10 each way'], ['legSwing', '10 each leg'], ['gluteBridge', '12'], ['easySplitSquat', '8 each side']],
 }
+WARMUPS.full = [['march', '60 sec'], ['armCircles', '10 forward, 10 back'], ['hipCircles', '10 each way'], ['wallPushUp', '12'], ['easySquat', '12 slow']]
+WARMUPS.core = [['march', '60 sec'], ['catCow', '10'], ['gluteBridge', '12']]
+WARMUPS.arms = WARMUPS.upper
 // The same, without the easy sets that use a dumbbell.
 for (const [id, last] of [['push', ['catCow', '10']], ['pull', ['bladeSqueeze', '15']], ['upper', ['bladeSqueeze', '15']]]) WARMUPS['free-' + id] = [...WARMUPS[id].slice(0, 4), last]
 WARMUPS['free-legs'] = WARMUPS.legs
 WARMUPS['free-lower'] = WARMUPS.lower
+WARMUPS['free-full'] = WARMUPS.full
+WARMUPS['free-core'] = WARMUPS.core
+WARMUPS['free-arms'] = WARMUPS['free-upper']
 
 // A few minutes after each workout: [move, seconds, whether it is done on each side].
 const STRETCHES = {
@@ -116,35 +122,54 @@ const COOL_DOWNS = {
   push: [['chestStretch', 30], ['crossArm', 30, true], ['childPose', 45]],
   legs: [['calfStretch', 30, true], ['hipFlexor', 30, true], ['toeReach', 30], ['kneeHug', 30]],
 }
-COOL_DOWNS.pull = COOL_DOWNS.upper = COOL_DOWNS.push
+COOL_DOWNS.pull = COOL_DOWNS.upper = COOL_DOWNS.arms = COOL_DOWNS.push
+COOL_DOWNS.full = [['chestStretch', 30], ['hipFlexor', 30, true], ['toeReach', 30], ['childPose', 45]]
+COOL_DOWNS.core = [['childPose', 45], ['kneeHug', 30]]
+// All of them, for a rest day.
+COOL_DOWNS.rest = [...COOL_DOWNS.legs, ...COOL_DOWNS.push]
 COOL_DOWNS.lower = COOL_DOWNS.legs
 const coolDown = (id) => COOL_DOWNS[id.replace('free-', '')].map(([move, seconds, sides]) => ({ id: move, name: STRETCHES[move][0], tip: STRETCHES[move][1], seconds, sides: !!sides, amount: `${seconds} sec${sides ? ' each side' : ''}` }))
+
+export const REST_DAY = coolDown('rest')
 
 const workout = (id, name, focus, ids) => ({
   id, name, focus, warmup: WARMUPS[id].map(([move, amount]) => ({ id: move, name: MOVES[move][0], tip: MOVES[move][1], amount })), cool: coolDown(id), exercises: ids.map((x) => ({ id: x, ...EXERCISES[x] })),
 })
 
-// Done in this order across your training days.
+// The first five are done in this order across the training days. The others are there to pick.
 export const WORKOUTS = [
   workout('push', 'Push', 'Chest, shoulders, triceps', ['floorPress', 'shoulderPress', 'pushUp', 'squeezePress', 'overheadExtension']),
   workout('pull', 'Pull', 'Back, rear shoulders, biceps', ['oneArmRow', 'bentRow', 'pullover', 'reverseFly', 'curl']),
   workout('legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['frontSquat', 'rdl', 'reverseLunge', 'weightCalf', 'reverseCrunch', 'sidePlank']),
   workout('upper', 'Upper body', 'A bit of everything above the waist', ['shoulderPress', 'oneArmRow', 'floorPress', 'hammerCurl', 'lateralRaise']),
   workout('lower', 'Lower body and core', 'Glutes, hamstrings, inner thighs, abs', ['splitSquat', 'sumoSquat', 'slideCurl', 'sideLunge', 'weightCalf', 'weightCrunch', 'sidePlank']),
+  workout('full', 'Full body', 'Everything in one workout', ['frontSquat', 'floorPress', 'oneArmRow', 'rdl', 'shoulderPress', 'weightCalf', 'weightCrunch']),
+  workout('core', 'Core', 'Abs, sides and lower back', ['weightCrunch', 'reverseCrunch', 'sidePlank', 'birdDog']),
+  workout('arms', 'Arms and shoulders', 'Biceps, triceps, shoulders', ['shoulderPress', 'curl', 'overheadExtension', 'lateralRaise', 'hammerCurl']),
 ]
 
-// The same five days with nothing but a floor, a wall and a door frame. Kept in the same order as above.
+// The same workouts with nothing but a floor, a wall and a door frame. Kept in the same order as above.
 const NO_EQUIPMENT = [
   workout('free-push', 'Push', 'Chest, shoulders, triceps', ['pushUp', 'pikePushUp', 'widePushUp', 'closePushUp', 'plankReach']),
   workout('free-pull', 'Pull', 'Back, rear shoulders, biceps', ['doorRow', 'proneRow', 'handCurl', 'reverseFly', 'superman']),
   workout('free-legs', 'Legs and core', 'Thighs, hamstrings, calves, abs', ['bodyLunge', 'sideLunge', 'oneLegHinge', 'bodyCalf', 'reverseCrunch', 'sidePlank']),
   workout('free-upper', 'Upper body', 'A bit of everything above the waist', ['pikePushUp', 'doorRow', 'pushUp', 'handCurl', 'mountainClimber']),
   workout('free-lower', 'Lower body and core', 'Glutes, hamstrings, inner thighs, abs', ['bodySplit', 'slideCurl', 'sideLunge', 'bodyCalf', 'longCrunch', 'sidePlank']),
+  workout('free-full', 'Full body', 'Everything in one workout', ['bodySplit', 'pushUp', 'doorRow', 'oneLegHinge', 'pikePushUp', 'bodyCalf', 'longCrunch']),
+  workout('free-core', 'Core', 'Abs, sides and lower back', ['longCrunch', 'reverseCrunch', 'sidePlank', 'birdDog']),
+  workout('free-arms', 'Arms and shoulders', 'Biceps, triceps, shoulders', ['pikePushUp', 'handCurl', 'closePushUp', 'reverseFly']),
+]
+// Weeks to start from: [days, what it is, Monday to Sunday].
+export const WEEKS = [
+  [2, 'Full body twice', ['full', 'rest', 'rest', 'full', 'rest', 'rest', 'rest']],
+  [3, 'Full body each time', ['full', 'rest', 'full', 'rest', 'full', 'rest', 'rest']],
+  [4, 'Upper and lower body in turn', ['upper', 'lower', 'rest', 'upper', 'legs', 'rest', 'rest']],
+  [5, 'Two muscle groups a day', ['push', 'pull', 'rest', 'legs', 'upper', 'lower', 'rest']],
 ]
 export const EQUIPMENT = { dumbbells: WORKOUTS, none: NO_EQUIPMENT }
 const BUILT_IN = [...WORKOUTS, ...NO_EQUIPMENT]
 // The matching workout for the equipment in use. Own workouts and rest days stay as they are.
-export const matching = (id, equipment) => EQUIPMENT[equipment][BUILT_IN.findIndex((w) => w.id === id) % 5]?.id ?? id
+export const matching = (id, equipment) => EQUIPMENT[equipment][BUILT_IN.findIndex((w) => w.id === id) % WORKOUTS.length]?.id ?? id
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 export const DEFAULT_REST = [2, 6] // Wednesday and Sunday
@@ -192,7 +217,7 @@ export function library(data, stage) {
     const kg = onDay ?? data.kg[id] ?? ((base.small && data.owned.findLast((p) => p <= data.dumbbell / 2)) || data.dumbbell), fit = atWeight(base, kg, base.madeFor ?? DEFAULT_KG), more = data.moreSets[id]
     // `fullSets` is what the exercise builds back up to, one set at a time.
     const usual = more?.kg === kg ? Math.max(fit.sets, Math.min(more.sets, base.sets)) : fit.sets, sets = stageSets(stage, usual, base.sets, place)
-    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, usual: base.reps, kg, up: heavier(kg, data.owned), down: lighter(kg, data.owned), sure: data.owned.length > 0, sets, fullSets: stage?.id === 'start' ? sets : base.sets }
+    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, rest: (data.restLength ?? 1) === 1 ? base.rest : Math.round((base.rest * data.restLength) / 5) * 5, usual: base.reps, kg, up: heavier(kg, data.owned), down: lighter(kg, data.owned), sure: data.owned.length > 0, sets, fullSets: stage?.id === 'start' ? sets : base.sets }
   }
   const build = (id) => {
     const base = BUILT_IN.find((w) => w.id === id), mine = data.workouts[id]
