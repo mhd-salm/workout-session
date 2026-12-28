@@ -466,3 +466,22 @@ button, select { transition: background-color .15s, border-color .15s, color .15
 button:active:not(:disabled) { scale: .97; }
 .exercise h2 button:active, .stage-line:active { scale: 1; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::-webkit-progress-value { animation: none !important; transition: none !important; } }
+
+/* Goals and the fitness check */
+.goals { display: grid; gap: 1rem; }
+.goals li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; align-items: center; }
+.goals li > b { font-weight: 650; }
+.goals progress, .goals span { grid-column: 1 / -1; }
+.goals progress { width: 100%; }
+.goals span { color: var(--soft); font-variant-numeric: tabular-nums; }
+.goals span b { color: var(--ink); }
+.tests { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.tests fieldset { display: grid; gap: .625rem; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 0 0 1rem; border: 0; border-bottom: 1px solid var(--line); }
+.tests legend { padding: 0; margin-bottom: .25rem; font-weight: 650; }
+.tests p { color: var(--soft); }
+.tests p.mistake { color: var(--bad-ink); }
+.tests .count-big b { color: var(--accent); }
+@media (max-width: 360px) {
+  .tiles:not(.small) div { padding: .625rem; }
+  .tiles:not(.small) dd { font-size: 1.1875rem; }
+}

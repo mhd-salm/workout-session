@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import Intervals from './Intervals'
 import { daysBetween, endEasy, lightOn } from './adapt'
 import { coach, proteinFor } from './coach'
+import { checkDue } from './fitness'
 import { DAYS } from './plan'
 import { change, dateKey, fromKey, weekday } from './store'
 import { CARDIO_AIM, cardioWeek } from './stats'
@@ -87,14 +89,17 @@ export function Protein({ data, setData, today }) {
 }
 
 // Minutes of walking, cycling and so on, added a tap at a time.
-export function Cardio({ data, setData, today }) {
-  const [kind, setKind] = useState('brisk')
+export function Cardio({ data, setData, today, stopTimer }) {
+  const [kind, setKind] = useState('brisk'), [guided, setGuided] = useState(null) // the day it was started
   const { minutes } = cardioWeek(data, today), aim = coach(data, today)?.walk ?? CARDIO_AIM, now = data.cardio[today] ?? { brisk: 0, hard: 0 }, done = now.brisk + now.hard
-  const save = (fn) => setData((d) => { const { brisk, hard } = d.cardio[today] ?? { brisk: 0, hard: 0 }; return { ...d, cardio: { ...d.cardio, [today]: { ...fn({ brisk, hard }), at: Date.now() } } } })
+  const save = (fn, day = today) => setData((d) => { const { brisk, hard } = d.cardio[day] ?? { brisk: 0, hard: 0 }; return { ...d, cardio: { ...d.cardio, [day]: { ...fn({ brisk, hard }), at: Date.now() } } } })
   return (
     <section className="panel checkin">
       <p><b>Cardio this week</b> {minutes >= aim ? 'Goal reached. Well done.' : 'Walking, cycling, stairs: it all counts, and it does not stop your muscles growing.'}</p>
       <div className="progress"><progress max={aim} value={Math.min(minutes, aim)} aria-label="Cardio minutes this week" /><span>{minutes} of {aim} min</span></div>
+      <button className="plain" onClick={() => { stopTimer(); setGuided(today) }}>Guided cardio at home, about 10 min</button>
+      {guided && <Intervals sore={Object.keys(data.sore)} voice={data.voice} onClose={() => setGuided(null)} save={(m) => save((c) => ({ brisk: Math.min(600, c.brisk + m.brisk), hard: Math.min(600, c.hard + m.hard) }), guided)} />}
+      <p>Or add what you did:</p>
       <div className="pair" role="group" aria-label="How hard was it?">
         <button className="plain" aria-pressed={kind === 'brisk'} onClick={() => setKind('brisk')}>Brisk</button>
         <button className="plain" aria-pressed={kind === 'hard'} onClick={() => setKind('hard')}>Hard</button>
@@ -102,6 +107,17 @@ export function Cardio({ data, setData, today }) {
       <small>{kind === 'brisk' ? 'Brisk: you can talk, but not sing.' : 'Hard: you can only say a few words. These minutes count double.'}</small>
       <div className="feel">{[10, 20, 30].map((n) => <button key={n} aria-label={`Add ${n} minutes`} onClick={() => save((c) => ({ ...c, [kind]: Math.min(600, c[kind] + n) }))}>+{n} min</button>)}</div>
       {done > 0 && <div className="row today"><p role="status">Today: {[now.brisk && `${now.brisk} min brisk`, now.hard && `${now.hard} min hard`].filter(Boolean).join(', ')}.</p><button className="plain" onClick={() => save(() => ({ brisk: 0, hard: 0 }))}>Clear today</button></div>}
+    </section>
+  )
+}
+
+// On a rest day, once six weeks have passed since the last fitness check.
+export function CheckDue({ data, today, openProgress }) {
+  if (!checkDue(data.checks, today)) return null
+  return (
+    <section className="panel checkin">
+      <p><b>Time for your fitness check.</b> It has been six weeks or more. See how much stronger you are.</p>
+      <button className="log" onClick={openProgress}>Open Progress</button>
     </section>
   )
 }

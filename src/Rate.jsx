@@ -14,9 +14,9 @@ const WHY = {
 }
 
 // Asks how the whole workout felt, then shows what that changes.
-export default function Rate({ workout, session, past, dayKey, lib, setRate, setNote, earned, text }) {
+export default function Rate({ workout, session, past, dayKey, lib, setRate, setNote, earned, reached, text }) {
   const rate = session?.rate, [told, setTold] = useState('')
-  // An easy week does not count towards later goals.
+  // An easy week or a tired day does not count towards later goals.
   const light = workout.exercises.some((ex) => ex.light)
   const next = !rate || light ? [] : workout.exercises.filter((ex) => countDone(session.sets[ex.id])).map((x) => {
     const ex = adapt(lib.exercise(x.id, undefined, workout.exercises.indexOf(x)), past, LATER), tip = advice(ex, lastTime(past.sessions, ex.id, LATER))
@@ -27,11 +27,12 @@ export default function Rate({ workout, session, past, dayKey, lib, setRate, set
     <section className="rate">
       {bests.length > 0 && <div className="bests"><b>{bests.length === 1 ? 'New best today' : `${bests.length} new bests today`}</b><ul className="wins">{bests.map(({ ex, from, to }) => <li key={ex.id}><b>{ex.name}</b><span>{result(ex, to)}, up from {result(ex, from)}</span></li>)}</ul></div>}
       {earned.length > 0 && <div className="bests"><b>{earned.length === 1 ? 'New badge' : 'New badges'}</b><p>{earned.join(', ')}</p></div>}
+      {reached.length > 0 && <div className="bests"><b>{reached.length === 1 ? 'Goal reached' : 'Goals reached'}</b><p>{reached.join(', ')}</p></div>}
       <div className="feel" role="group" aria-label="How was the whole workout?">
         <span><b>How was the whole workout?</b></span>
         {FEELS.map(([id, label]) => <button key={id} aria-pressed={rate === id} onClick={() => setRate(id)}>{label}</button>)}
       </div>
-      <p role="status">{light ? 'This is an easy week, so your usual goals stay as they were.' : rate ? WHY[rate] : 'Your next workouts change to match your answer.'}</p>
+      <p role="status">{light ? 'This is an easier workout, so your usual goals stay as they were.' : rate ? WHY[rate] : 'Your next workouts change to match your answer.'}</p>
       {next.length > 0 && (
         <details>
           <summary>See what is next</summary>

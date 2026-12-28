@@ -63,7 +63,7 @@ function musclesBetween(data, lib, from, to) {
 // `level` asks for an easier ('hard') or harder ('easy') exercise to be offered, as the reasons in swaps.js.
 export function advice(ex, last) {
   if (!last) return null
-  if (ex.light) return { text: 'Easy week. Stop each set well before it gets hard.' }
+  if (ex.light) return { text: 'Taking it easy. Stop each set well before it gets hard.' }
   if (ex.back) return ex.back >= 56 && ex.load !== 'body' && ex.down && last.kg === ex.kg ? { kg: ex.down, text: `It has been ${Math.floor(ex.back / 7)} weeks. Start with ${ex.down} kg and build back up.` } : { text: `It has been ${Math.floor(ex.back / 7)} weeks, so start lighter and build back up.` }
   const weighted = ex.load !== 'body', up = ex.up, down = ex.down
   // Reps at another weight say nothing about this one.

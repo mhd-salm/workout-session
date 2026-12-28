@@ -1,11 +1,12 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Cardio, EasyWeek, Missed, Protein, Sore } from './Cards'
+import { CheckDue, Cardio, EasyWeek, Missed, Protein, Sore } from './Cards'
 import { CheckIn } from './PersonalPlan'
 import { earnedOn } from './badges'
-import { FEELS, aimFor, aimText, pastOf } from './adapt'
+import { FEELS, aimFor, aimText, lightOn, pastOf } from './adapt'
 import { useCloud } from './cloud'
 import { stageOn } from './coach'
 import { FORMS } from './forms'
+import { goalsReached } from './targets'
 import Guide from './Guide'
 import History from './History'
 import Note from './Note'
@@ -145,7 +146,8 @@ function Workout({ from, data, setData, openPlan, stopTimer, startRest, startWor
   const total = workout?.exercises.reduce((n, ex) => n + ex.sets, 0) ?? 0
   const done = workout?.exercises.reduce((n, ex) => n + countDone(session?.sets[ex.id]), 0) ?? 0
   const earned = useMemo(() => (done ? earnedOn(data, lib, selected) : []), [data, lib, selected, done])
-  const rating = { earned, setNote, text: () => summary(data, lib, selected) }
+  const reached = useMemo(() => (done ? goalsReached(data, lib, selected) : []), [data, lib, selected, done])
+  const rating = { earned, reached, setNote, text: () => summary(data, lib, selected) }
 
   return (
     <div className="columns">
@@ -188,6 +190,11 @@ function Workout({ from, data, setData, openPlan, stopTimer, startRest, startWor
                     ))}
                   </div>
                 )}
+                {selected === today && !lightOn(data.easyFrom, today) && (
+                  <button className="pairs" role="switch" aria-checked={!!session?.tired} onClick={() => patchSession((s) => ({ ...s, tired: !s.tired, light: !s.tired }))}>
+                    <span><b>Tired or slept badly? Take it easier</b> About half the sets. Your next workouts stay as planned.</span><i />
+                  </button>
+                )}
                 {saved >= 3 && (
                   <button className="pairs" role="switch" aria-checked={data.pairs} onClick={() => change(setData)((d) => ({ pairs: !d.pairs }))}>
                     <span><b>Pair exercises, save about {saved} min</b> Alternate two that use different muscles.</span><i />
@@ -208,14 +215,14 @@ function Workout({ from, data, setData, openPlan, stopTimer, startRest, startWor
         </label>
       )}
       {workout && !isFuture && done > 0 && (done >= total / 2 || session.rate) && <Rate workout={workout} session={session} past={past} dayKey={selected} lib={lib} setRate={setRate} {...rating} />}
-      {done === 0 && workout?.exercises.some((ex) => ex.aim || ex.eased) && <p className="note">{workout.exercises.some((ex) => ex.back) ? 'Welcome back. Today starts lighter after your time off, then builds back up.' : 'Set from how your last workouts went.'}</p>}
+      {done === 0 && workout?.exercises.some((ex) => ex.aim || ex.eased) && <p className="note">{workout.exercises.some((ex) => ex.back) ? 'Welcome back. Today starts lighter after your time off, then builds back up.' : session?.tired ? 'An easier version for today.' : 'Set from how your last workouts went.'}</p>}
       {guiding && workout && <Guide pairs={pairs} workout={workout} session={session} past={past} dayKey={selected} lib={lib} voice={data.voice} notes={data.notes} rating={rating} onClose={() => setGuiding(false)}
         actions={{ setReps, setKg, setFeel, setRate, addSet, swap, setExNote, warmedUp: setWarm, cooled: () => setCooled(true), setVoice: (voice) => change(setData)(() => ({ voice })) }} />}
       {selected === today && <>
         <Missed data={data} setData={setData} lib={lib} today={today} />
         <EasyWeek data={data} setData={setData} today={today} />
         {workout && <Sore data={data} setData={setData} today={today} calmed={workout.calmed} />}
-        {!workout && <><Cardio data={data} setData={setData} today={today} /><Protein data={data} setData={setData} today={today} /></>}
+        {!workout && <><CheckDue data={data} today={today} openProgress={openPlan} /><Cardio stopTimer={stopTimer} data={data} setData={setData} today={today} /><Protein data={data} setData={setData} today={today} /></>}
       </>}
       {!workout && <CheckIn data={data} setData={setData} today={today} openPlan={openPlan} />}
       </div>
@@ -229,7 +236,7 @@ function Workout({ from, data, setData, openPlan, stopTimer, startRest, startWor
             lib={lib} swap={swap} setReps={setReps} addSet={addSet} setKg={setKg} setFeel={setFeel} notes={data.notes} setExNote={setExNote} startRest={selected === today ? startRest : null} stopTimer={stopTimer} />
           <WarmUp cool startWork={startWork} key={`${selected}-${workoutId}-cool`} steps={workout.cool} done={!!session?.cooled} readOnly={isFuture}
             onDone={setCooled} />
-          {selected === today && <Cardio data={data} setData={setData} today={today} />}
+          {selected === today && <Cardio stopTimer={stopTimer} data={data} setData={setData} today={today} />}
           {selected === today && <Protein data={data} setData={setData} today={today} />}
           <CheckIn data={data} setData={setData} today={today} openPlan={openPlan} />
         </div>

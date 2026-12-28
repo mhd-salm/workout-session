@@ -45,10 +45,12 @@ export function dayWorkout(lib, session, workoutId, past) {
   const planned = lib.workout(workoutId)
   if (!planned) return null
   const logged = (id) => session?.sets[id]
+  // A tired day is a small easy week of its own.
+  const now = past && session?.tired ? { ...past, easyFrom: [...past.easyFrom, past.day] } : past
   // The weight used that day decides its sets and reps. Logs from before weights were saved were all the default.
   const get = (id, place) => {
     const ex = lib.exercise(id, session?.kg?.[id] ?? (countDone(logged(id)) ? DEFAULT_KG : undefined), place)
-    return ex && past ? adapt(ex, past, past.day) : ex
+    return ex && past ? adapt(ex, now, past.day) : ex
   }
   const whole = { ...planned, exercises: planned.exercises.map((ex, i) => ({ ...get(ex.id, i), slot: ex.id })) }
   const w = session?.minutes ? shorten(whole, session.minutes) : whole

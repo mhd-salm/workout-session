@@ -3,13 +3,13 @@ import { DEFAULT_KG, DEFAULT_REST, EQUIPMENT, EXERCISE_IDS, PRESETS, STAGE_IDS }
 
 const KEY = 'gym.v1'
 // What the person can change about the programme. The newest of each wins.
-const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00', plan: null, owned: [], sore: {}, easyFrom: [], easyAsked: null, voice: false, pairs: false, colour: 'blue', mode: 'auto', notes: {}, restLength: 1, sound: true }
+const SETTINGS = { restDays: DEFAULT_REST, week: null, equipment: 'dumbbells', dumbbell: DEFAULT_KG, kg: {}, moreSets: {}, custom: {}, workouts: {}, remindAt: '18:00', plan: null, owned: [], sore: {}, easyFrom: [], easyAsked: null, voice: false, pairs: false, colour: 'blue', mode: 'auto', notes: {}, restLength: 1, sound: true, goals: [] }
 export const COLOURS = [['blue', 'Blue'], ['green', 'Green'], ['violet', 'Violet'], ['rose', 'Rose']]
 export const RESTS = [[0.7, 'Shorter'], [1, 'Normal'], [1.4, 'Longer']]
 export const MODES = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]
-const EMPTY = { ...SETTINGS, settingsAt: 0, stamps: null, sessions: {}, body: {}, protein: {}, cardio: {} }
+const EMPTY = { ...SETTINGS, settingsAt: 0, stamps: null, sessions: {}, body: {}, protein: {}, cardio: {}, checks: {} }
 
-// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, swap: { plannedId: exerciseId }, minutes: 15 | 30 | 45, feel: { exerciseId: 'easy' | 'right' | 'hard' }, rate: the same for the whole workout, cooled, light: true when done in an easy week that was ended early, note, spent: seconds, last: when a set was last logged, cleared: true once deleted } }
+// sessions: { 'YYYY-MM-DD': { workoutId, warmedUp, at, sets: { exerciseId: [reps | null, ...] }, kg: { exerciseId: kg }, swap: { plannedId: exerciseId }, minutes: 15 | 30 | 45, feel: { exerciseId: 'easy' | 'right' | 'hard' }, rate: the same for the whole workout, cooled, light: true when done in an easy week that was ended early or on a `tired` day, tired: true for an easier version, note, spent: seconds, last: when a set was last logged, cleared: true once deleted } }
 // body:     { 'YYYY-MM-DD': { at, height, weight, waist, chest, arm, thigh } }
 // week:     seven workout ids or 'rest', Monday first; null follows restDays
 // equipment: 'dumbbells' or 'none', which decides the ready-made workouts
@@ -22,6 +22,8 @@ const EMPTY = { ...SETTINGS, settingsAt: 0, stamps: null, sessions: {}, body: {}
 // voice:    whether the guided workout talks
 // protein:  { 'YYYY-MM-DD': { at, ok } }, whether that day had enough
 // cardio:   { 'YYYY-MM-DD': { at, brisk, hard } }, minutes that day
+// checks:   { 'YYYY-MM-DD': { at, push, kind, stand, hold } }, a fitness check, 0 for a test left out, see fitness.js
+// goals:    see targets.js
 // colour, mode: how the app looks, applied by `paint` in index.html
 // pairs:    whether the guided workout alternates between two exercises, see pairs.js
 // notes:    { exerciseId: text }, their own reminder for an exercise
@@ -111,10 +113,11 @@ export function saveFile(name, text, type) {
 }
 
 // A day with its workout deleted. The empty lists tell other devices to delete it too.
-export const emptied = (s) => ({ workoutId: s.workoutId, sets: Object.fromEntries(Object.keys(s.sets).map((id) => [id, []])), warmedUp: false, cleared: true, at: Date.now() })
+export const emptied = (s) => ({ workoutId: s.workoutId, sets: Object.fromEntries(Object.keys(s.sets).map((id) => [id, []])), warmedUp: false, cleared: true, tired: false, light: false, at: Date.now() })
 
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 
+const KINDS = ['full', 'knee', 'wall'], MEASURED = ['weight', 'waist', 'chest', 'arm', 'thigh']
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const numbers = (o) => isObject(o) && Object.values(o).every(Number.isFinite)
 const each = (o, ok) => isObject(o) && Object.values(o).every(ok)
@@ -125,7 +128,7 @@ export function checkData(b) {
   need(isObject(b) && isObject(b.sessions))
   need(Array.isArray(b.restDays) && b.restDays.length === 2 && new Set(b.restDays).size === 2 && b.restDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6))
   need(Object.entries(b.sessions).every(([key, s]) => DAY.test(key) && typeof s?.workoutId === 'string' && numbers(s.kg ?? {}) &&
-    each(s.swap ?? {}, (x) => typeof x === 'string') && [undefined, null, 15, 30, 45].includes(s.minutes) && [undefined, null, 'easy', 'right', 'hard'].includes(s.rate) && each(s.feel ?? {}, (f) => typeof f === 'string') && typeof (s.note ?? '') === 'string' && Number.isFinite(s.spent ?? 0) && Number.isFinite(s.last ?? 0) && each(s.sets, (sets) => Array.isArray(sets) && sets.every((r) => r === null || Number.isFinite(r)))))
+    each(s.swap ?? {}, (x) => typeof x === 'string') && [undefined, null, 15, 30, 45].includes(s.minutes) && [undefined, null, 'easy', 'right', 'hard'].includes(s.rate) && each(s.feel ?? {}, (f) => typeof f === 'string') && typeof (s.note ?? '') === 'string' && typeof (s.tired ?? false) === 'boolean' && Number.isFinite(s.spent ?? 0) && Number.isFinite(s.last ?? 0) && each(s.sets, (sets) => Array.isArray(sets) && sets.every((r) => r === null || Number.isFinite(r)))))
   // Older backups have none of these.
   const d = { ...EMPTY, ...b }
   need(d.week === null || (Array.isArray(d.week) && d.week.length === 7 && d.week.every((x) => typeof x === 'string')))
@@ -135,6 +138,9 @@ export function checkData(b) {
   need(Array.isArray(d.owned) && d.owned.every((kg, i) => PRESETS.includes(kg) && (i === 0 || kg > d.owned[i - 1])) && each(d.sore, day) && Array.isArray(d.easyFrom) && d.easyFrom.every(day) && (d.easyAsked === null || day(d.easyAsked)) && typeof d.voice === 'boolean' && typeof d.pairs === 'boolean' && typeof d.sound === 'boolean' && RESTS.some(([x]) => x === d.restLength) && each(d.notes, (x) => typeof x === 'string') && COLOURS.some(([id]) => id === d.colour) && MODES.some(([id]) => id === d.mode) && (d.stamps === null || numbers(d.stamps)))
   need(Object.keys(d.protein).every(day) && each(d.protein, (p) => isObject(p) && Number.isFinite(p.at) && typeof p.ok === 'boolean'))
   need(Object.keys(d.cardio).every(day) && each(d.cardio, (c) => numbers(c) && c.brisk >= 0 && c.hard >= 0))
+  need(Object.keys(d.checks).every(day) && each(d.checks, (c) => isObject(c) && KINDS.includes(c.kind) && [c.at, c.push, c.stand, c.hold].every((n) => Number.isFinite(n) && n >= 0)))
+  need(Array.isArray(d.goals) && d.goals.every((g) => isObject(g) && typeof g.id === 'string' && day(g.made) && Number.isFinite(g.aim) && g.aim > 0 &&
+    (g.kind === 'lift' ? typeof g.ex === 'string' && Number.isFinite(g.kg) && g.kg >= 0 : g.kind === 'body' && MEASURED.includes(g.part) && Number.isFinite(g.from) && g.from > 0)))
   need(Number.isFinite(d.settingsAt) && /^\d{2}:\d{2}$/.test(d.remindAt))
   need(Object.keys(d.body).every((k) => DAY.test(k)) && each(d.body, numbers))
   need(each(d.custom, (x) => isObject(x) && typeof x.name === 'string' && ['pair', 'single', 'body'].includes(x.load) && (x.figure == null || EXERCISE_IDS.includes(x.figure)) &&
@@ -169,10 +175,12 @@ export function mergeBackup(ours, theirs) {
   for (const [key, p] of Object.entries(theirs.protein ?? {})) if (!protein[key] || p.at > protein[key].at) protein[key] = p
   const cardio = { ...ours.cardio }
   for (const [key, c] of Object.entries(theirs.cardio ?? {})) if (!cardio[key] || c.at > cardio[key].at) cardio[key] = c
+  const checks = { ...ours.checks }
+  for (const [key, c] of Object.entries(theirs.checks ?? {})) if (!checks[key] || c.at > checks[key].at) checks[key] = c
   const fresh = !ours.settingsAt && Object.values(ours.sessions).every((s) => sessionDone(s) === 0)
   const keys = Object.keys(SETTINGS), from = (k) => (fresh || stampOf(theirs, k) > stampOf(ours, k) ? theirs : ours)
   return {
-    ...ours, ...Object.fromEntries(keys.map((k) => [k, from(k)[k] ?? SETTINGS[k]])), sessions, body, protein, cardio,
+    ...ours, ...Object.fromEntries(keys.map((k) => [k, from(k)[k] ?? SETTINGS[k]])), sessions, body, protein, cardio, checks,
     settingsAt: fresh ? theirs.settingsAt : Math.max(ours.settingsAt, theirs.settingsAt),
     stamps: ours.stamps || theirs.stamps ? Object.fromEntries(keys.map((k) => [k, stampOf(from(k), k)])) : null,
   }

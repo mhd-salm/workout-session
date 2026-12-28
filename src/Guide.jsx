@@ -12,7 +12,7 @@ import Rate from './Rate'
 import Swap, { Offer } from './Swap'
 
 const Demo = lazy(() => import('./Demo'))
-const Figure = (props) => <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo brief {...props} /></Suspense>
+export const Figure = (props) => <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo brief {...props} /></Suspense>
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const READY = 5 // seconds to get into position
 
@@ -36,22 +36,22 @@ function useCountdown(end, onEnd, ticks) {
   return left
 }
 
-function Count({ end, label, ticks, onEnd }) {
+export function Count({ end, label, ticks, onEnd }) {
   const left = useCountdown(end, onEnd, ticks)
   return <p className="count-big" role="timer" aria-label={`${label}, ${left} seconds left`}><b>{clock(left)}</b><span>{label}</span></p>
 }
 
 // A timed hold: get ready, hold, then the other side when there is one.
-function Hold({ seconds, sides, onDone, onStop, say }) {
+export function Hold({ seconds, sides, onDone, onStop, say }) {
   const parts = sides ? [['Get ready', READY], ['Hold, first side', seconds], ['Switch sides', READY], ['Hold, second side', seconds]] : [['Get ready', READY], ['Go', seconds]]
   const [at, setAt] = useState(0)
   const [end, setEnd] = useState(() => Date.now() + parts[0][1] * 1000)
   const next = () => { if (at + 1 === parts.length) return onDone(); setEnd(Date.now() + parts[at + 1][1] * 1000); setAt(at + 1) }
   useEffect(() => { say?.(parts[at][0].replace(', first side', '').replace(', second side', '')) }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <><Count key={at} end={end} label={parts[at][0]} ticks={at % 2 === 1} onEnd={next} /><button className="plain" onClick={onStop}>Stop</button></>
+  return <><Count key={at} end={end} label={parts[at][0]} ticks={at % 2 === 1} onEnd={next} /><button type="button" className="plain" onClick={onStop}>Stop</button></>
 }
 
-function useAwake() {
+export function useAwake() {
   useEffect(() => {
     let lock, closed = false
     const ask = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((l) => { if (closed) l.release(); else lock = l }, () => {}) }
@@ -59,6 +59,20 @@ function useAwake() {
     document.addEventListener('visibilitychange', ask)
     return () => { closed = true; document.removeEventListener('visibilitychange', ask); lock?.release() }
   }, [])
+}
+
+// Opens a full-screen dialog. The phone's back button leaves it instead of the app.
+export function useLeave(box, onLeave) {
+  const close = useRef(onLeave)
+  close.current = onLeave
+  useEffect(() => {
+    const dialog = box.current, leave = () => close.current()
+    dialog.showModal()
+    dialog.querySelector('h2')?.focus() // instead of the first button
+    history.pushState({ guide: true }, '')
+    addEventListener('popstate', leave)
+    return () => { removeEventListener('popstate', leave); dialog.close(); if (history.state?.guide) history.back() }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // The warm-up before a workout or, with `cool`, the stretches after it.
@@ -137,8 +151,7 @@ function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer, 
 // The whole workout, one step at a time. Everything is saved as it happens, so it can be left and continued.
 export default function Guide({ workout, pairs, session, past, dayKey, lib, voice, notes, rating, actions, onClose }) {
   const { setReps, setKg, setFeel, setRate, addSet, swap, warmedUp, cooled, setVoice, setExNote } = actions, say = (text) => { if (voice) speak(text) }
-  const box = useRef(null), close = useRef(onClose)
-  close.current = onClose
+  const box = useRef(null)
   const doneOf = (ex) => countDone(session?.sets[ex.id])
   const [warm, setWarm] = useState(() => !session?.warmedUp && !workout.exercises.some((ex) => doneOf(ex) > 0))
   const [rest, setRest] = useState(null) // { end, after }, where after is an exercise just finished
@@ -146,15 +159,7 @@ export default function Guide({ workout, pairs, session, past, dayKey, lib, voic
   const [skipped, setSkipped] = useState([])
   useAwake()
 
-  // The phone's back button leaves the guide instead of the app.
-  useEffect(() => {
-    const dialog = box.current, leave = () => close.current()
-    dialog.showModal()
-    dialog.querySelector('h2')?.focus() // instead of the first button
-    history.pushState({ guide: true }, '')
-    addEventListener('popstate', leave)
-    return () => { removeEventListener('popstate', leave); dialog.close(); if (history.state?.guide) history.back() }
-  }, [])
+  useLeave(box, onClose)
 
   const open = (ex) => !skipped.includes(ex.slot) && doneOf(ex) < ex.sets
   const ex = nextUp(workout.exercises, pairs, open, doneOf), partner = ex && workout.exercises.find((x) => x.slot === pairs[ex.slot] && open(x))
