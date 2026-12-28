@@ -5,6 +5,7 @@
 // Axes match poses.js: x forwards, y up, z to the person's right. Units are centimetres.
 import fs from 'node:fs'
 import { gzipSync } from 'node:zlib'
+import { packed } from './pack.mjs'
 
 const dir = process.argv[2] + '/', seen = process.argv[3] && new Set(JSON.parse(fs.readFileSync(process.argv[3])))
 const meta = JSON.parse(fs.readFileSync(dir + 'human-muscle-rig.json'))
@@ -146,8 +147,7 @@ const index = new Index(tris.flat().map((v) => order.get(v)))
 let header = JSON.stringify({ count: n, index: index.length, wide: Index === Uint32Array, scale, bones, muscles: NAMES, joints: Object.fromEntries(Object.entries(at).map(([k, v]) => [k, v.map((x) => +x.toFixed(2))])), floor: +FLOOR.toFixed(2) })
 header += ' '.repeat((4 - (Buffer.byteLength(header) % 4)) % 4)
 const size = Buffer.alloc(4); size.writeUInt32LE(header.length)
-const bytes = (a) => Buffer.from(a.buffer)
-const file = gzipSync(Buffer.concat([size, Buffer.from(header), bytes(skinIndex), bytes(skinWeight), bytes(normal), bytes(look), bytes(index), bytes(pos)]), { level: 9 })
+const file = gzipSync(packed(Buffer.concat([size, Buffer.from(header)]), [[skinIndex, 4], [skinWeight, 4], [normal, 4], [look, 4], [index, 3], [pos, 3]]), { level: 9 })
 fs.writeFileSync('src/body.bin', file)
 console.log({ vertices: n, triangles: tris.length, kb: Math.round(file.length / 1024), floor: FLOOR, muscles: NAMES.map((m, k) => m + ':' + verts.filter((_, i) => look[i * 4] === k).length).join(' ') })
 console.log(Object.entries(at).filter(([k]) => /R$/.test(k) && !/^f/.test(k)).map(([k, v]) => k + ' ' + v.map((x) => x.toFixed(1))).join(' | '))

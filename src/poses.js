@@ -143,6 +143,13 @@ export const POSES = {
     a: { ...stand, legL: { ball: [13, 10, 0, 0] }, legR: { u: [-115, 0], f: [-160, 0], toe: -70, tuck: 24 }, armR: onHips,
       armL: { at: [6, 124, 44], pole: [-0.5, -1, 0.3], grip: 'sideWall' } },
     b: { legR: { u: [-42, 0], f: [-70, 0], toe: 15 } } },
+  // Balance, beside a wall
+  feetTogether: { view: 35, hold: true, wall: { z: -48 },
+    a: { ...stand, hip: [0, 91], leg: { ball: [13, 5, 0, 0] }, armR: onHips, armL: { at: [6, 124, 44], pole: [-0.5, -1, 0.3], grip: 'sideWall' } }, b: {} },
+  tandem: { view: 20, hold: true, wall: { z: -48 },
+    a: { ...stand, hip: [0, 89], legR: { ball: [27, 1, 0, 0] }, legL: { ball: [-1, 1, 0, 0] }, armR: onHips, armL: { at: [6, 124, 44], pole: [-0.5, -1, 0.3], grip: 'sideWall' } }, b: {} },
+  oneLeg: { view: 30, hold: true, wall: { z: -48 },
+    a: { ...stand, hip: [0, 91], legL: { ball: [13, 7, 0, 0] }, legR: { at: [14, 32, 10], toe: -25 }, armR: onHips, armL: { at: [6, 124, 44], pole: [-0.5, -1, 0.3], grip: 'sideWall' } }, b: {} },
   ankleRock: { view: 15,
     a: { hip: [-20, 84], torso: 88, arm: onHips, legR: { ball: [13, 10, 0, 0] }, legL: { ball: [-45, 10, 25, 0] } },
     b: { hip: [2, 78], torso: 86, legL: { ball: [-45, 10, 45, 0] } } },

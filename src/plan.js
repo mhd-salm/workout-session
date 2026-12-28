@@ -72,7 +72,7 @@ const EXERCISES = {
 
 // About 5 minutes before each workout: raise your heart rate, loosen the joints
 // you will use, then one easy set. Each move has a 3D pose of the same id.
-const MOVES = {
+export const MOVES = {
   march: ['March on the spot', 'Stand tall and lift each knee to hip height. Swing the opposite arm.'],
   armCircles: ['Arm circles', 'Arms long and relaxed. Make big, slow circles and keep your ribs down.'],
   bladeSqueeze: ['Shoulder blade squeezes', 'Pull your elbows back and squeeze your shoulder blades together for 1 second. Keep your shoulders low.'],
@@ -177,6 +177,8 @@ export const DEFAULT_KG = 10
 export const PRESETS = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30] // kilograms, one dumbbell
 // The next weight up or down, out of the ones the person owns once they have said which.
 export const heavier = (kg, owned = []) => (owned.length ? owned : PRESETS).find((p) => p > kg)
+// A step up in weight that is more than most people can take at once.
+export const bigStep = (from, to) => to > from * 1.25 && to - from > 2
 export const lighter = (kg, owned = []) => (owned.length ? owned : PRESETS).findLast((p) => p < kg)
 
 // Sets and reps for a different weight from the one they were written for. Reps fall as the weight
@@ -197,6 +199,8 @@ export const loadText = ({ load, kg }) => (load === 'pair' ? `2 × ${kg} kg` : l
 const WARM = { push: 'Upper body', legs: 'Legs' }
 export const WARM_CHOICES = Object.entries(WARM)
 
+// Big lifts keep at least a minute, because very short rests cost reps.
+const restFor = (rest, times) => (times === 1 ? rest : Math.max(times < 1 && rest > 60 ? 60 : 0, Math.round((rest * times) / 5) * 5))
 export const STAGE_IDS = ['start', 'lose', 'hold', 'build', 'steady', 'train']
 // How a stage of the personal plan changes the sets. The first weeks have two sets of everything. Building muscle
 // adds one to the first two exercises of a workout after two weeks, once they are at their full number.
@@ -207,6 +211,7 @@ function stageSets(stage, sets, full, place) {
 
 // The programme with the person's own changes on top: weights, exercises, workouts and week.
 // `stage` is { id, day } from the personal plan, or nothing without one. `place` is where an exercise comes in its workout.
+// `left` is how many good reps to leave undone. `tough` is true once they do the version in `harder`, see `tougher` in store.js.
 export function library(data, stage) {
   const ready = EQUIPMENT[data.equipment], bare = data.equipment === 'none'
   const exercise = (id, onDay, place) => {
@@ -217,7 +222,7 @@ export function library(data, stage) {
     const kg = onDay ?? data.kg[id] ?? ((base.small && data.owned.findLast((p) => p <= data.dumbbell / 2)) || data.dumbbell), fit = atWeight(base, kg, base.madeFor ?? DEFAULT_KG), more = data.moreSets[id]
     // `fullSets` is what the exercise builds back up to, one set at a time.
     const usual = more?.kg === kg ? Math.max(fit.sets, Math.min(more.sets, base.sets)) : fit.sets, sets = stageSets(stage, usual, base.sets, place)
-    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, rest: (data.restLength ?? 1) === 1 ? base.rest : Math.round((base.rest * data.restLength) / 5) * 5, usual: base.reps, kg, up: heavier(kg, data.owned), down: lighter(kg, data.owned), sure: data.owned.length > 0, sets, fullSets: stage?.id === 'start' ? sets : base.sets }
+    return { id, figure: own ? own.figure : id, own: !!own, ...base, ...fit, rest: restFor(base.rest, data.restLength ?? 1), left: stage?.id === 'start' ? 4 : 2, tough: data.tougher?.[id] === (base.load === 'body' ? 0 : kg), usual: base.reps, kg, up: heavier(kg, data.owned), down: lighter(kg, data.owned), sure: data.owned.length > 0, sets, fullSets: stage?.id === 'start' ? sets : base.sets }
   }
   const build = (id) => {
     const base = BUILT_IN.find((w) => w.id === id), mine = data.workouts[id]

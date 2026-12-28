@@ -1,8 +1,9 @@
 // The 3D person: one skinned mesh, bent by the joints that poses.js works out.
 import * as THREE from 'three'
-import file from './body.bin?url'
+import { forgetBody, startBody } from './download'
 import { LEN } from './poses'
 import { PARTS } from './shape'
+import { unpack } from './unpack'
 
 const { Vector3: V, Matrix4, Quaternion } = THREE
 const between = (x, low, high) => Math.min(high, Math.max(low, x))
@@ -10,20 +11,20 @@ const between = (x, low, high) => Math.min(high, Math.max(low, x))
 let loading
 export function loadBody() {
   loading ??= (async () => {
-    const res = await fetch(file)
+    const res = await startBody()
     if (!res.ok) throw new Error('body file missing')
-    const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    const data = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), bytes = new Uint8Array(data)
     const length = new DataView(data).getUint32(0, true)
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length)))
     let at = 4 + length
-    const take = (Type, count) => { const a = new Type(data, at, count); at += a.byteLength; return a }
+    const take = (Type, count, step) => { const a = unpack(bytes, at, Type, count, step); at += a.byteLength; return a }
     const n = head.count
-    const part = { skinIndex: take(Uint8Array, n * 4), skinWeight: take(Uint8Array, n * 4), normal: take(Int8Array, n * 4), look: take(Uint8Array, n * 4) }
-    const faces = take(head.wide ? Uint32Array : Uint16Array, head.index)
-    const position = Float32Array.from(take(Int16Array, n * 3), (x) => x / head.scale)
+    const part = { skinIndex: take(Uint8Array, n * 4, 4), skinWeight: take(Uint8Array, n * 4, 4), normal: take(Int8Array, n * 4, 4), look: take(Uint8Array, n * 4, 4) }
+    const faces = take(head.wide ? Uint32Array : Uint16Array, head.index, 3)
+    const position = Float32Array.from(take(Int16Array, n * 3, 3), (x) => x / head.scale)
     return { ...head, ...part, position, faces }
   })()
-  loading.catch(() => { loading = undefined })
+  loading.catch(() => { loading = undefined; forgetBody() })
   return loading
 }
 

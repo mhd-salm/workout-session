@@ -25,7 +25,7 @@ export function badges(data, lib) {
 
 // Milestones reached by what was done on that day.
 export function earnedOn(data, lib, day) {
-  const days = trainedDays(data)
+  const days = trainedDays(data).filter((k) => k <= day) // what came later was not earned that day
   if (!days.includes(day)) return []
   const now = totals(data, lib, days), before = totals(data, lib, days.filter((k) => k !== day))
   return TRACKS.flatMap(([id, name, steps]) => { const step = steps.findLast((s) => s <= now[id] && s > before[id]); return step ? [id === 'workouts' && step === 1 ? 'First workout' : `${step.toLocaleString('en-GB')} ${name.toLowerCase()}`] : [] })

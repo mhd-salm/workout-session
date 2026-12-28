@@ -5,9 +5,13 @@
 // Weight, or a harder or easier version, is only ever offered, see `advice` in stats.js.
 // Breaks: after two weeks or more without training it starts lighter, and lighter still after four or eight.
 // It is all worked out from the log each time, so changing an old answer changes what follows.
+import { bigStep } from './plan.js'
 import { countDone, lastTime } from './store.js'
 
-export const FEELS = [['easy', 'Easy'], ['right', 'Just right'], ['hard', 'Hard']]
+// Each answer with what it means: how many more good reps there were.
+export const FEELS = [['easy', 'Easy', '4 or more left'], ['right', 'Just right', '1 to 3 left'], ['hard', 'Hard', 'None left']]
+// How hard a set should be. Stopping a little early builds about as much as going all the way, and is easier to recover from.
+export const effort = (ex) => (ex.light ? 'Stop each set well before it gets hard.' : ex.unit === 'sec' ? 'Stop when your form slips.' : `Stop when you could still do about ${ex.left ?? 2} more good reps.`)
 const FRESH = 21 // days for which the last answer still says something about exercises not done yet
 
 const feelOf = (session, id) => session.feel?.[id] ?? session.rate
@@ -79,8 +83,9 @@ export function adapt(ex, past, day) {
     return { ...ex, aim: Array(ex.sets).fill(timed ? Math.round(more / 5) * 5 : Math.round(more)) }
   }
   const away = gap(trained, last.key, day), next = { ...fit(...setsOff(past, ex.id, day)), ...(away >= BREAK && { back: away }) }
-  // Reps at another weight say nothing about this one.
-  if (ex.load !== 'body' && last.kg !== ex.kg) return next
+  // Reps at another weight, or of another version, say nothing about this one. A big step up starts with two sets.
+  if (ex.load !== 'body' && last.kg !== ex.kg) return bigStep(last.kg, ex.kg) ? { ...next, sets: Math.min(2, next.sets) } : next
+  if (!!ex.tough !== !!last.tough) return next
   const lowest = Math.min(...last.sets.filter((r) => r != null)), share = away >= 56 ? 0.6 : away >= LONG ? 0.75 : away >= BREAK ? 0.9 : light ? 0.8 : 0
   const less = (n) => Math.min(ex.reps[1], timed ? Math.max(5, Math.round((n * share) / 5) * 5) : Math.max(1, Math.round(n * share)))
   return { ...next, aim: Array.from({ length: next.sets }, (_, i) => { const n = last.sets[i] ?? lowest; return share ? less(n) : goal(n, ex.reps, last.feel, timed) }) }

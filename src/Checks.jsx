@@ -3,6 +3,7 @@ import { AGAIN, KINDS, TESTS, checkDue, lastCheck, resultsOf } from './fitness'
 import { Hold } from './Guide'
 import LineChart from './Chart'
 import { unlockSound } from './sound'
+import { useFirst, useReturn } from './focus'
 import { fromKey } from './store'
 
 const shortDate = (key) => fromKey(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
@@ -16,6 +17,7 @@ function Stopwatch({ onStop }) {
 
 export default function Checks({ data, setData, today }) {
   const last = lastCheck(data.checks), due = checkDue(data.checks, today), [open, setOpen] = useState(false), [shown, setShown] = useState('push')
+  const opener = useReturn(open)
   const points = resultsOf(data.checks, shown), test = TESTS.find((t) => t.id === shown)
   return (
     <section className="panel">
@@ -37,7 +39,7 @@ export default function Checks({ data, setData, today }) {
           )}
         </>
       )}
-      {open ? <Form data={data} setData={setData} today={today} close={() => setOpen(false)} /> : <button className={!last || due ? 'log' : 'plain'} onClick={() => setOpen(true)}>{last === today ? 'Change today\'s check' : 'Start a check'}</button>}
+      {open ? <Form data={data} setData={setData} today={today} close={() => setOpen(false)} /> : <button ref={opener} className={!last || due ? 'log' : 'plain'} onClick={() => setOpen(true)}>{last === today ? 'Change today\'s check' : 'Start a check'}</button>}
     </section>
   )
 }
@@ -50,6 +52,7 @@ function Form({ data, setData, today, close }) {
   const [day] = useState(today) // stays on the day it was started
   const value = (t) => Math.min(t.max, Math.max(0, Math.round(Number(got[t.id])) || 0))
   const put = (id, v) => setGot((g) => ({ ...g, [id]: String(v) }))
+  const box = useFirst('button, input')
   const save = (e) => {
     e.preventDefault()
     const entry = Object.fromEntries(TESTS.map((t) => [t.id, value(t)]))
@@ -58,7 +61,8 @@ function Form({ data, setData, today, close }) {
     close()
   }
   return (
-    <form className="tests" onSubmit={save}>
+    <form ref={box} className="tests" onSubmit={save}>
+      <p className="mistake">Stop if you feel chest pain, dizzy or unwell. Ask a doctor first if you have a heart condition or have been told to avoid hard exercise.</p>
       <p>Warm up for a few minutes first, and rest 2 minutes between tests. Skip any that hurts.</p>
       {TESTS.map((t) => (
         <fieldset key={t.id}>

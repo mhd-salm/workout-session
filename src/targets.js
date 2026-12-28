@@ -14,8 +14,9 @@ export function progressOf(goal, data, lib) {
   if (goal.kind === 'lift') {
     const ex = lib.exercise(goal.ex)
     if (!ex) return { goal, name: 'An exercise you removed', share: 0, now: 'This goal can no longer be reached.', reached: null }
-    const unit = ex.unit === 'sec' ? 'sec' : 'reps', all = historyOf(data, ex).filter((d) => ex.load === 'body' || d.kg >= goal.kg)
+    const unit = ex.unit === 'sec' ? 'sec' : 'reps', all = historyOf(data, ex).map((d) => ({ key: d.key, best: Math.max(0, ...d.sets.filter((x) => ex.load === 'body' || x.kg >= goal.kg).map((x) => x.reps)) })).filter((d) => d.best)
     const best = Math.max(0, ...all.map((d) => d.best)), reached = all.find((d) => d.best >= goal.aim)?.key ?? null
+    if (ex.gone && !reached) return { goal, name: `${ex.name}, deleted`, share: 0, now: 'You deleted this exercise, so remove this goal.', reached }
     return { goal, name: `${ex.name}: ${goal.aim} ${unit}${ex.load === 'body' ? '' : ` with ${loadText({ ...ex, kg: goal.kg })}`}`, share: Math.min(1, best / goal.aim), now: best ? `Best so far: ${best} ${unit}` : ex.load === 'body' ? 'Not done yet' : 'Not lifted that weight yet', reached }
   }
   const [name, unit] = PARTS[goal.part], down = goal.aim < goal.from, there = (v) => (down ? v <= goal.aim : v >= goal.aim)

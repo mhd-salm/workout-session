@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Count, Figure, useAwake, useLeave } from './Guide'
+import { Count, Figure, useAwake, useLeave, useTitle } from './Guide'
 import { LEVELS, lengthOf, minutesFor, stepsOf } from './bursts'
 import { speak, unlockSound } from './sound'
 
@@ -22,13 +22,14 @@ export default function Intervals({ sore, voice, save, onClose }) {
   }
   const store = () => {
     const now = minutesFor(spent.current)
-    if (!saved.current && now.hard + now.brisk > 0) { saved.current = true; save(now) }
+    if (!saved.current && now.hard > 0) { saved.current = true; save(now) }
   }
   const finish = () => { count(); store(); setAt(steps.length) }
   const forward = () => { if (at + 1 >= steps.length) finish(); else { count(); go(at + 1) } }
   const leave = () => { if (!over) { count(); store() } onClose() }
   useAwake()
   useLeave(box, leave)
+  useTitle(box, at)
 
   const line = !voice || at < 0 ? '' : over ? 'Done. Good work.' : step.kind === 'work' ? `Go. ${step.name}.` : `${step.name}.${next?.kind === 'work' ? ` Next, ${next.name}.` : ''}`
   useEffect(() => { if (line) speak(line) }, [at, line])
@@ -53,7 +54,7 @@ export default function Intervals({ sore, voice, save, onClose }) {
       ) : over ? (
         <div className="guide-end">
           <h2 tabIndex={-1}>{(spent.current.cool ?? 0) > 0 ? 'Cardio done' : 'That is it for today'}</h2>
-          <p role="status">{saved.current ? `Added to your cardio: ${[got.hard && `${got.hard} min hard`, got.brisk && `${got.brisk} min brisk`].filter(Boolean).join(' and ')}. Hard minutes count double.` : 'Too short to add to your cardio this time.'}</p>
+          <p role="status">{saved.current ? `Added to your cardio: ${got.hard} hard ${got.hard === 1 ? 'minute' : 'minutes'}, which count double. The easy marches are for getting your breath back.` : 'Too short to add to your cardio this time.'}</p>
           <button className="log" onClick={onClose}>Finish</button>
         </div>
       ) : (

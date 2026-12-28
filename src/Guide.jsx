@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { FEELS, aimFor } from './adapt'
+import { useEffect, useRef, useState } from 'react'
+import { FEELS, aimFor, effort } from './adapt'
+import { Demo } from './Figures'
 import { FORMS } from './forms'
 import { loadText } from './plan'
 import { beep, speak, unlockSound } from './sound'
@@ -9,10 +10,10 @@ import { countDone, lastTime } from './store'
 import { nextUp, restBetween } from './pairs'
 import Note from './Note'
 import Rate from './Rate'
+import Stepper from './Stepper'
 import Swap, { Offer } from './Swap'
 
-const Demo = lazy(() => import('./Demo'))
-export const Figure = (props) => <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo brief {...props} /></Suspense>
+export const Figure = (props) => <Demo brief {...props} />
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const READY = 5 // seconds to get into position
 
@@ -51,14 +52,21 @@ export function Hold({ seconds, sides, onDone, onStop, say }) {
   return <><Count key={at} end={end} label={parts[at][0]} ticks={at % 2 === 1} onEnd={next} /><button type="button" className="plain" onClick={onStop}>Stop</button></>
 }
 
-export function useAwake() {
+export function useAwake(on = true) {
   useEffect(() => {
+    if (!on) return
     let lock, closed = false
     const ask = () => { if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then((l) => { if (closed) l.release(); else lock = l }, () => {}) }
     ask()
     document.addEventListener('visibilitychange', ask)
     return () => { closed = true; document.removeEventListener('visibilitychange', ask); lock?.release() }
-  }, [])
+  }, [on])
+}
+
+// Moves the focus to the title when the step changes, so a screen reader reads out what is next.
+export function useTitle(box, step) {
+  const was = useRef(step)
+  useEffect(() => { if (was.current !== step) box.current?.querySelector('h2')?.focus({ preventScroll: true }); was.current = step }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // Opens a full-screen dialog. The phone's back button leaves it instead of the app.
@@ -75,16 +83,18 @@ export function useLeave(box, onLeave) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-// The warm-up before a workout or, with `cool`, the stretches after it.
-function Warm({ steps, onDone, cool, say }) {
+// A list of moves, one at a time: the warm-up, the cool-down, or a short session. `onDone` gets whether it was done to the end.
+export function Warm({ steps, onDone, cool, say, title = cool ? 'Cool-down' : 'Warm-up', quit = cool ? 'Finish stretching' : 'Skip warm-up' }) {
+  const top = useRef(null)
   const [at, setAt] = useState(0)
   const [holding, setHolding] = useState(false)
   const step = steps[at], timed = step.amount.includes(' sec')
-  useEffect(() => { say(`${step.name}. ${step.amount.replace(' sec', ' seconds')}`) }, [step.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const next = () => { setHolding(false); if (at + 1 === steps.length) onDone(); else setAt(at + 1) }
+  useEffect(() => { say(`${step.name}. ${step.amount.replace(' sec', ' seconds')}`) }, [at]) // eslint-disable-line react-hooks/exhaustive-deps
+  const next = () => { setHolding(false); if (at + 1 === steps.length) onDone(true); else setAt(at + 1) }
+  useTitle(top, at)
   return (
     <>
-      <header><p>{cool ? 'Cool-down' : 'Warm-up'}, {at + 1} of {steps.length}</p><h2 tabIndex={-1}>{step.name}</h2></header>
+      <header ref={top}><p>{title}, {at + 1} of {steps.length}</p><h2 tabIndex={-1}>{step.name}</h2></header>
       <Figure key={step.id} id={step.id} name={step.name} />
       <div className="guide-foot">
         {holding ? <Hold key={at} say={say} seconds={parseInt(step.amount)} sides={step.sides} onDone={next} onStop={() => setHolding(false)} /> : (
@@ -95,7 +105,7 @@ function Warm({ steps, onDone, cool, say }) {
             <div className="row">
               {at > 0 && <button className="plain" onClick={() => setAt(at - 1)}>Back</button>}
               {timed && <button className="plain" onClick={next}>Skip this</button>}
-              <button className="plain" onClick={onDone}>{cool ? 'Finish stretching' : 'Skip warm-up'}</button>
+              <button className="plain" onClick={() => onDone(false)}>{quit}</button>
             </div>
           </>
         )}
@@ -104,7 +114,7 @@ function Warm({ steps, onDone, cool, say }) {
   )
 }
 
-function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer, note, setNote }) {
+function Work({ ex, index, say, last, log, setKg, setTough, addSet, skip, swapper, offer, note, setNote }) {
   const suggested = aimFor(ex, index)
   const [value, setValue] = useState(suggested)
   const [holding, setHolding] = useState(false)
@@ -116,31 +126,23 @@ function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer, 
         <div className="harder now">
           <p>{tip.text}{tip.harder && ` ${ex.harder}`}</p>
           {tip.sets && <button onClick={() => addSet(ex, tip.sets)}>Do {tip.sets} sets</button>}
+          {tip.harder && !ex.tough && <button onClick={() => setTough(ex, true)}>Do the harder version</button>}
           {tip.level && offer(tip.level)}
           {tip.kg && ex.kg !== tip.kg && <button onClick={() => setKg(ex.id, tip.kg)}>Use {tip.kg} kg</button>}
         </div>
       )}
-      <div className="stepper large">
-        <button aria-label={`Fewer ${unit}`} onClick={() => setValue(Math.max(1, value - by))}>−</button>
-        <output><b>{value}</b> {unit}{ex.side ? ' each side' : ''}</output>
-        <button aria-label={`More ${unit}`} onClick={() => setValue(value + by)}>+</button>
-      </div>
-      <p className="hint">{ex.aim ? `Aim for ${suggested}.` : `Aim for ${ex.reps[0]} to ${ex.reps[1]}.`}{last && ` Last time: ${last.sets.map((r) => r ?? '–').join(', ')}.`}</p>
+      {ex.tough && <p><b>Harder version:</b> {ex.harder}</p>}
+      <Stepper large value={value} by={by} label={unit} unit={`${unit}${ex.side ? ' each side' : ''}`} onChange={setValue} />
+      <p className="hint">{ex.aim ? `Aim for ${suggested}.` : `Aim for ${ex.reps[0]} to ${ex.reps[1]}.`}{last && ` Last time: ${last.sets.map((r) => r ?? '–').join(', ')}.`} {effort(ex)}</p>
       {note && <p className="said">{note}</p>}
       {timed
         ? <><button className="log" onClick={() => { unlockSound(); setHolding(true) }}>Start {value} sec</button><button className="plain" onClick={() => log(value)}>I did it without the timer</button></>
         : <button className="log" onClick={() => { unlockSound(); log(value) }}>Done</button>}
       <details>
-        <summary>How to do it, weight and swaps</summary>
+        <summary>How to do it, notes and swaps</summary>
         {form && <dl className="form">{['Set up', 'Move', 'Avoid'].map((label, i) => <div key={label}><dt>{label}</dt><dd>{form[i]}</dd></div>)}</dl>}
-        {ex.load !== 'body' && (
-          <div className="stepper">
-            <button aria-label="Less weight" disabled={!ex.down} onClick={() => setKg(ex.id, ex.down)}>−</button>
-            <output><b>{ex.kg}</b> kg{ex.load === 'pair' ? ' each' : ''}</output>
-            <button aria-label="More weight" disabled={!ex.up} onClick={() => setKg(ex.id, ex.up)}>+</button>
-          </div>
-        )}
-        {swapper}
+        {ex.tough && index === 0 && <button className="plain" onClick={() => setTough(ex, false)}>Back to the usual version</button>}
+        {!ex.added && swapper}
         <Note label="Your note for this exercise" placeholder="For example: feet against the sofa" value={note} save={setNote} />
         <button className="plain" onClick={skip}>Skip this exercise</button>
       </details>
@@ -150,13 +152,14 @@ function Work({ ex, index, say, last, log, setKg, addSet, skip, swapper, offer, 
 
 // The whole workout, one step at a time. Everything is saved as it happens, so it can be left and continued.
 export default function Guide({ workout, pairs, session, past, dayKey, lib, voice, notes, rating, actions, onClose }) {
-  const { setReps, setKg, setFeel, setRate, addSet, swap, warmedUp, cooled, setVoice, setExNote } = actions, say = (text) => { if (voice) speak(text) }
+  const { setReps, setKg, setFeel, setRate, setTough, addSet, swap, warmedUp, cooled, setVoice, setExNote } = actions, say = (text) => { if (voice) speak(text) }
   const box = useRef(null)
   const doneOf = (ex) => countDone(session?.sets[ex.id])
   const [warm, setWarm] = useState(() => !session?.warmedUp && !workout.exercises.some((ex) => doneOf(ex) > 0))
   const [rest, setRest] = useState(null) // { end, after }, where after is an exercise just finished
   const [cooling, setCooling] = useState(false)
   const [skipped, setSkipped] = useState([])
+  const [weighing, setWeighing] = useState(false)
   useAwake()
 
   useLeave(box, onClose)
@@ -170,9 +173,11 @@ export default function Guide({ workout, pairs, session, past, dayKey, lib, voic
     setReps(ex.id, index, value)
     // What follows once this set counts.
     const plus = (x) => doneOf(x) + (x === ex), next = nextUp(workout.exercises, pairs, (x) => open(x) && plus(x) < x.sets, plus)
-    setRest(more ? { end: Date.now() + restBetween(workout.exercises, pairs, ex, next) * 1000, after: last ? ex : null, moved: next !== ex } : { end: 0, after: ex })
+    const logged = { ex, index, value }
+    setRest(more ? { logged, end: Date.now() + restBetween(workout.exercises, pairs, ex, next) * 1000, after: last ? ex : null, moved: next !== ex } : { logged, end: 0, after: ex })
   }
   const after = rest?.after
+  useTitle(box, `${ex?.id} ${index} ${!!rest} ${warm} ${cooling}`)
   // What the voice says, once each time it changes. The steps of a warm-up or a hold say their own.
   const line = warm || cooling ? '' : !ex ? 'Workout done. Good work.' : rest ? (after || rest.moved ? `Rest. Next, ${ex.name}.` : 'Rest.')
     : `${index === 0 || partner ? `${ex.name}. ` : ''}${ex.sets > 1 && index === ex.sets - 1 ? 'Last set.' : `Set ${index + 1} of ${ex.sets}.`} ${aimFor(ex, index)} ${ex.unit === 'sec' ? 'seconds' : 'reps'}${ex.side ? ' each side' : ''}.`
@@ -180,8 +185,14 @@ export default function Guide({ workout, pairs, session, past, dayKey, lib, voic
   useEffect(() => () => speak(''), [])
   const feel = after && (
     <div className="feel" role="group" aria-label={`How did ${after.name} feel?`}>
-      <span>How did {after.name.toLowerCase()} feel?</span>
-      {FEELS.map(([id, label]) => <button key={id} aria-pressed={session?.feel?.[after.id] === id} onClick={() => setFeel(after.id, id)}>{label}</button>)}
+      <span>How did {after.name.toLowerCase()} feel?{after.unit !== 'sec' && ' How many more good reps could you do?'}</span>
+      {FEELS.map(([id, label, means]) => <button key={id} aria-pressed={session?.feel?.[after.id] === id} onClick={() => setFeel(after.id, id)}>{label}{after.unit !== 'sec' && <small>{means}</small>}</button>)}
+    </div>
+  )
+  const oops = rest?.logged && (
+    <div className="row today">
+      <p role="status">Logged {rest.logged.value} {rest.logged.ex.unit === 'sec' ? 'sec' : 'reps'}.</p>
+      <button className="plain" onClick={() => { setReps(rest.logged.ex.id, rest.logged.index, null); setRest(null) }}>Undo</button>
     </div>
   )
 
@@ -197,7 +208,7 @@ export default function Guide({ workout, pairs, session, past, dayKey, lib, voic
         <div className="guide-end">
           <h2 tabIndex={-1}>{done === total ? 'Workout done' : 'That is it for today'}</h2>
           <p>{done} {done === 1 ? 'set' : 'sets'} logged{minutesSpent(session) > 0 && `, about ${minutesSpent(session)} min`}.</p>
-          {feel}
+          {oops}
           {done > 0 && <Rate workout={workout} session={session} past={past} dayKey={dayKey} lib={lib} setRate={setRate} {...rating} />}
           {skipped.length > 0 && done < total && <button className="plain" onClick={() => setSkipped([])}>Go back to what I skipped</button>}
           {done > 0 && (session?.cooled ? <p>✓ Stretches done</p> : <button className="plain" onClick={() => { unlockSound(); setCooling(true) }}>Stretch for a few minutes</button>)}
@@ -208,13 +219,22 @@ export default function Guide({ workout, pairs, session, past, dayKey, lib, voic
           <header>
             <p>{rest ? (after || rest.moved ? `Next: ${ex.name.toLowerCase()}, set ${index + 1} of ${ex.sets}` : `Next: set ${index + 1} of ${ex.sets}`) : `Set ${index + 1} of ${ex.sets}`}</p>
             <h2 tabIndex={-1}>{ex.name}</h2>
-            <p>{loadText(ex)}{partner && `. Paired with ${partner.name.toLowerCase()}`}</p>
+            {ex.load === 'body' ? !partner && <p>No weight</p> : <button className="weigh" aria-expanded={weighing} aria-label={`${loadText(ex)}, change the weight`} onClick={() => setWeighing(!weighing)}>{loadText(ex)}</button>}
+            {partner && <p>Paired with {partner.name.toLowerCase()}</p>}
+            {weighing && ex.load !== 'body' && (
+              <div className="stepper">
+                <button aria-label="Less weight" disabled={!ex.down} onClick={() => setKg(ex.id, ex.down)}>−</button>
+                <output><b>{ex.kg}</b> kg{ex.load === 'pair' ? ' each' : ''}</output>
+                <button aria-label="More weight" disabled={!ex.up} onClick={() => setKg(ex.id, ex.up)}>+</button>
+              </div>
+            )}
           </header>
           {ex.figure ? <Figure key={ex.figure} id={ex.figure} name={ex.name} /> : <div />}
           <div className="guide-foot">
             {rest ? (
               <>
                 <Count key={rest.end} end={rest.end} label="Rest" onEnd={() => setRest(null)} />
+                {oops}
                 {feel}
                 <div className="pair">
                   <button className="plain" onClick={() => setRest({ ...rest, end: Math.max(rest.end, Date.now()) + 30000 })}>+30 sec</button>
@@ -222,7 +242,7 @@ export default function Guide({ workout, pairs, session, past, dayKey, lib, voic
                 </div>
               </>
             ) : (
-              <Work say={say} key={`${ex.id}-${index}-${ex.kg}`} ex={ex} index={index} last={lastTime(past.sessions, ex.id, dayKey)} log={log} setKg={setKg} addSet={addSet}
+              <Work say={say} key={`${ex.id}-${index}-${ex.kg}`} ex={ex} index={index} last={lastTime(past.sessions, ex.id, dayKey)} log={log} setKg={setKg} setTough={setTough} addSet={addSet}
                 note={notes[ex.id]} setNote={(text) => setExNote(ex.id, text)}
                 skip={() => setSkipped([...skipped, ex.slot])}
                 offer={(level) => <Offer ex={ex} lib={lib} level={level} taken={workout.taken} sore={workout.sore} swap={swap} />}

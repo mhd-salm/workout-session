@@ -1,6 +1,8 @@
-import { PRESETS, loadText, matching } from './plan'
+import { PRESETS, library, loadText, matching } from './plan'
 import { target } from './PlanScreen'
 import { useInstall } from './install'
+import { canBeLoud } from './sound'
+import YourData from './YourData'
 import { COLOURS, MODES, RESTS, change, countDone, dateKey, sessionDone } from './store'
 
 function Install() {
@@ -17,27 +19,28 @@ function Install() {
           <li><b>Computer:</b> in Chrome or Edge, use the install icon in the address bar.</li>
         </ul>
       )}
-      <p>On an iPhone the installed app starts with an empty log. To bring yours along, export a backup from History first, then restore it in the app.</p>
+      <p>On an iPhone the installed app starts with an empty log. To bring yours along, export a backup from Your data on this page first, then restore it in the app.</p>
     </section>
   )
 }
 
-export default function Settings({ data, setData, lib }) {
+export default function Settings({ data, setData, lib, cloud }) {
   const set = change(setData)
   // A new weight also applies to anything not started yet today.
-  const today = (d, ids) => {
+  const today = (d, ids, next) => {
     const key = dateKey(new Date()), s = d.sessions[key]
     if (!s?.kg || !ids.some((id) => id in s.kg && !countDone(s.sets[id]))) return {}
-    const kg = Object.fromEntries(Object.entries(s.kg).filter(([id]) => !ids.includes(id) || countDone(s.sets[id])))
+    // Written out in full, because a weight that is only missing would come back from another device.
+    const now = library({ ...d, ...next }), kg = Object.fromEntries(Object.entries(s.kg).map(([id, was]) => [id, !ids.includes(id) || countDone(s.sets[id]) ? was : now.exercise(id)?.kg ?? was]))
     return { sessions: { ...d.sessions, [key]: { ...s, kg, at: Date.now() } } }
   }
   const weighted = lib.exercises.filter((ex) => ex.load !== 'body')
-  const pick = (kg) => set((d) => ({ dumbbell: kg, kg: {}, ...(d.owned.length && !d.owned.includes(kg) && { owned: [...d.owned, kg].sort((a, b) => a - b) }), ...today(d, weighted.map((ex) => ex.id)) }))
+  const pick = (kg) => set((d) => { const next = { dumbbell: kg, kg: {}, ...(d.owned.length && !d.owned.includes(kg) && { owned: [...d.owned, kg].sort((a, b) => a - b) }) }; return { ...next, ...today(d, weighted.map((ex) => ex.id), next) } })
   const own = (kg) => set((d) => {
     const owned = d.owned.includes(kg) ? d.owned.filter((x) => x !== kg) : [...d.owned, kg].sort((a, b) => a - b)
     return { owned }
   })
-  const pickOne = (id, kg) => set((d) => ({ kg: { ...d.kg, [id]: kg }, ...today(d, [id]) }))
+  const pickOne = (id, kg) => set((d) => { const next = { kg: { ...d.kg, [id]: kg } }; return { ...next, ...today(d, [id], next) } })
   // Today switches too, unless some of it is already logged.
   const equip = (equipment) => set((d) => {
     const key = dateKey(new Date()), s = d.sessions[key]
@@ -71,6 +74,7 @@ export default function Settings({ data, setData, lib }) {
           </div>
           <p>Normal suits most people. Longer rests help when a set leaves you out of breath.</p>
           <label className="check"><input type="checkbox" checked={data.sound} onChange={(e) => { const sound = e.target.checked; set(() => ({ sound })) }} /> Beep when a timer ends</label>
+          {canBeLoud() && data.sound && <label className="check"><input type="checkbox" checked={data.loud} onChange={(e) => { const loud = e.target.checked; set(() => ({ loud })) }} /> Beep even when the phone is on silent. This may pause your music.</label>}
         </section>
 
         <section className="panel">
@@ -101,6 +105,7 @@ export default function Settings({ data, setData, lib }) {
           {data.owned.length > 0 && !data.owned.includes(data.dumbbell) && <p className="harder now">Your plan uses {data.dumbbell} kg, which is not one of these. Pick your usual weight above.</p>}
         </section>}
 
+        <YourData data={data} setData={setData} lib={lib} cloud={cloud} />
         <Install />
 
         {!bare && <section className="panel">

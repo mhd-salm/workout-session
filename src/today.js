@@ -11,7 +11,7 @@ const WARMUP = 5 * 60, QUICK_WARMUP = 3 * 60
 
 // Roughly how long one set takes in seconds, resting included. It ignores the weight, so changing that never reshuffles a short workout.
 const setTime = (ex) => ((ex.usual[0] + ex.usual[1]) / 2) * (ex.unit === 'sec' ? 1 : ex.figure ? repLength(ex.figure) : 3.5) * (ex.side ? 2 : 1) + ex.rest
-const timeOf = (exercises) => exercises.reduce((n, ex) => n + ex.sets * setTime(ex), 0)
+export const timeOf = (exercises) => exercises.reduce((n, ex) => n + ex.sets * setTime(ex), 0)
 export const minutesOf = (w) => Math.round((timeOf(w.exercises) + (w.warmup.length < 5 ? QUICK_WARMUP : WARMUP)) / 60)
 
 // Fits a workout into some minutes: two sets of the exercises that together reach the most muscles, then more sets while there is time.
@@ -50,7 +50,10 @@ export function dayWorkout(lib, session, workoutId, past) {
   // The weight used that day decides its sets and reps. Logs from before weights were saved were all the default.
   const get = (id, place) => {
     const ex = lib.exercise(id, session?.kg?.[id] ?? (countDone(logged(id)) ? DEFAULT_KG : undefined), place)
-    return ex && past ? adapt(ex, now, past.day) : ex
+    if (!ex) return ex
+    // What was logged that day keeps the version it was done in.
+    if (countDone(logged(id))) ex.tough = !!session.tough?.[id]
+    return past ? adapt(ex, now, past.day) : ex
   }
   const whole = { ...planned, exercises: planned.exercises.map((ex, i) => ({ ...get(ex.id, i), slot: ex.id })) }
   const w = session?.minutes ? shorten(whole, session.minutes) : whole
@@ -75,10 +78,15 @@ export function dayWorkout(lib, session, workoutId, past) {
     const sets = Math.max(1, own.sets - before)
     return [{ ...other, slot: ex.id, insteadOf: own.name, calm, sets, fullSets: sets }]
   }).filter((ex, i, all) => all.findIndex((x) => x.id === ex.id) === i) // the same exercise only once
+  // Added for this day only.
+  for (const id of session?.added ?? []) if (!exercises.some((x) => x.id === id)) { const ex = get(id); if (ex && !ex.gone) exercises.push({ ...ex, slot: id, added: true }) }
   // Sets logged today for something no longer planned, after a change to the plan or the workout, stay in view.
   for (const id of Object.keys(session?.sets ?? {})) if (countDone(logged(id)) && !exercises.some((x) => x.id === id)) { const ex = get(id); if (ex) exercises.push({ ...ex, slot: id, extra: true, sets: countDone(logged(id)), fullSets: countDone(logged(id)) }) }
+  // Taken out, or moved, for this day only.
+  const shown = exercises.filter((ex) => countDone(logged(ex.id)) || !session?.out?.includes(ex.slot)), place = (ex) => { const i = session?.order?.indexOf(ex.slot) ?? -1; return i < 0 ? 99 : i }
+  if (session?.order) shown.sort((a, b) => place(a) - place(b))
   // `taken` is everything planned or shown, which a swap should not offer again.
-  return { ...w, sore, calmed: gentle.size, full: minutesOf(whole), taken: [...new Set([...whole.exercises, ...exercises].map((ex) => ex.id))], exercises: exercises.map((ex) => ({ ...ex, sets: Math.max(ex.sets, (logged(ex.id) ?? []).findLastIndex((r) => r != null) + 1) })) }
+  return { ...w, sore, calmed: gentle.size, full: minutesOf(whole), taken: [...new Set([...whole.exercises, ...exercises].map((ex) => ex.id))], exercises: shown.map((ex) => ({ ...ex, sets: Math.max(ex.sets, (logged(ex.id) ?? []).findLastIndex((r) => r != null) + 1) })) }
 }
 
 // The oldest workout skipped in the last six days, as { key, id }, or null. Doing it on another day counts, so

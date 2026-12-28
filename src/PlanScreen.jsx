@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Library from './Library'
-import { DAYS, EXERCISE_IDS, WARM_CHOICES, WEEKS, loadText, matching } from './plan'
+import { DAYS, EXERCISE_IDS, WARM_CHOICES, WEEKS, library, loadText, matching } from './plan'
 import { downloadReminders } from './reminders'
 import { change } from './store'
 
@@ -118,7 +118,7 @@ function Exercises({ data, set, lib }) {
       <ul className="own">
         {own.map((ex) => (
           <li key={ex.id}><div><b>{ex.name}</b><span>{target(ex)}, {loadText(ex).toLowerCase()}</span></div>
-            <button onClick={() => setForm({ ...BLANK, ...data.custom[ex.id], id: ex.id, figure: ex.figure ?? '', sets: ex.sets, low: ex.reps[0], high: ex.reps[1] })}>Edit</button>
+            <button onClick={() => setForm({ ...BLANK, ...data.custom[ex.id], id: ex.id, figure: ex.figure ?? '', sets: library(data).exercise(ex.id).sets, /* without the fewer sets of a plan's first weeks */ low: ex.reps[0], high: ex.reps[1] })}>Edit</button>
             <button onClick={() => { if (confirm(`Delete ${ex.name}? Sets you logged stay in your history.`)) set((d) => ({ custom: { ...d.custom, [ex.id]: { ...d.custom[ex.id], gone: true } } })) }}>Delete</button></li>
         ))}
       </ul>

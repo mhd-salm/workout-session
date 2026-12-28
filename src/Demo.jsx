@@ -169,11 +169,11 @@ export default function Demo({ id, name, avoid, brief }) {
           aria-label={`3D figure showing ${wrong ? 'the common mistake in' : 'correct form for'} the ${name.toLowerCase()}. Arrow keys turn it, plus and minus zoom.`}
           onPointerDown={press} onPointerMove={drag} onPointerUp={release} onPointerCancel={release} onKeyDown={keys} />
         <p className="cue" aria-hidden="true">{wrong ? 'Not like this' : cue}</p>
-        <div className="demo-tools">
+        {!brief && <div className="demo-tools">
           <button aria-label="Zoom in" onClick={() => zoom(1.3)}>+</button>
           <button aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}>−</button>
-          {!brief && <button aria-label={full ? 'Close full screen' : 'Full screen'} onClick={() => setFull(!full)}>{full ? '✕' : '⛶'}</button>}
-        </div>
+          <button aria-label={full ? 'Close full screen' : 'Full screen'} onClick={() => setFull(!full)}>{full ? '✕' : '⛶'}</button>
+        </div>}
       </div>
       {wrong && <p className="mistake"><b>Avoid:</b> {avoid}</p>}
       {!brief && <><div className="demo-controls">

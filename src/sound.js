@@ -1,6 +1,9 @@
 // Phones only play sound once a tap has started it, so buttons call `unlockSound` first.
 let ctx, muted = false
 export const mute = (off) => { muted = off }
+// By default the browser decides. `playback` is heard with the silent switch on, but can pause music. Only Safari has it.
+export const canBeLoud = () => 'audioSession' in navigator
+export const loud = (on) => { if (canBeLoud()) navigator.audioSession.type = on ? 'playback' : 'auto' }
 export function unlockSound() {
   try {
     ctx ??= new AudioContext()

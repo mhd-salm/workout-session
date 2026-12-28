@@ -14,7 +14,7 @@ const WHY = {
 }
 
 // Asks how the whole workout felt, then shows what that changes.
-export default function Rate({ workout, session, past, dayKey, lib, setRate, setNote, earned, reached, text }) {
+export default function Rate({ workout, session, past, dayKey, lib, setRate, setNote, earned, reached, text, picture }) {
   const rate = session?.rate, [told, setTold] = useState('')
   // An easy week or a tired day does not count towards later goals.
   const light = workout.exercises.some((ex) => ex.light)
@@ -41,7 +41,10 @@ export default function Rate({ workout, session, past, dayKey, lib, setRate, set
         </details>
       )}
       <Note label="Note about this workout" placeholder="Slept badly, felt strong, short on time…" value={session?.note} save={setNote} />
-      <button className="plain" onClick={async () => setTold(await share(text()))}>Share this workout</button>
+      <div className="pair">
+        <button className="plain" onClick={async () => setTold(await share(text()))}>Share as text</button>
+        <button className="plain" onClick={async () => setTold(await picture())}>Share a picture</button>
+      </div>
       {told && <p role="status">{told}</p>}
     </section>
   )

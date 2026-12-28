@@ -6,7 +6,7 @@ import { NAMES } from './tension'
 // One tap to move to a harder or easier version for good.
 export function Offer({ ex, lib, level, taken, sore, swap }) {
   // Something standing in for today only is not worth changing the plan for.
-  const [to] = ex.insteadOf || ex.extra ? [] : swapsFor(lib, ex, level, taken, sore)
+  const [to] = ex.insteadOf || ex.extra || ex.added ? [] : swapsFor(lib, ex, level, taken, sore)
   return to ? <button onClick={() => swap(ex, to.id, true)}>Switch to {to.name.toLowerCase()}</button> : null
 }
 

@@ -1,4 +1,5 @@
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { Demo } from './Figures'
 import { FORMS } from './forms'
 import Note from './Note'
 import { loadText } from './plan'
@@ -6,8 +7,6 @@ import { records } from './stats'
 import { change } from './store'
 import { mainMuscles } from './swaps'
 import { NAMES } from './tension'
-
-const Demo = lazy(() => import('./Demo'))
 
 // Every exercise in the app, to look up, learn, or add to a workout.
 export default function Library({ data, setData, lib, addTo, onClose }) {
@@ -53,7 +52,7 @@ function Entry({ ex, data, setData, lib, addTo }) {
   const form = FORMS[ex.figure], best = records(data, ex), free = lib.workouts.filter((w) => !w.exercises.some((x) => x.id === ex.id))
   return (
     <div className="detail">
-      {ex.figure && <Suspense fallback={<div className="demo-loading">Loading the 3D figure…</div>}><Demo id={ex.figure} name={ex.name} avoid={form?.[2]} /></Suspense>}
+      {ex.figure && <Demo id={ex.figure} name={ex.name} avoid={form?.[2]} />}
       {best && <p className="last">Your best: {best.best.best} {ex.unit === 'sec' ? 'sec' : 'reps'}{ex.load !== 'body' && ` with ${loadText({ ...ex, kg: best.heaviest })}`}</p>}
       {form && <dl className="form">{['Set up', 'Move', 'Avoid'].map((label, i) => <div key={label}><dt>{label}</dt><dd>{form[i]}</dd></div>)}</dl>}
       <p className="harder"><b>To make it harder:</b> {ex.harder}</p>

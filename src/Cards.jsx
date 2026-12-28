@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import Intervals from './Intervals'
 import { daysBetween, endEasy, lightOn } from './adapt'
 import { coach, proteinFor } from './coach'
 import { checkDue } from './fitness'
 import { DAYS } from './plan'
-import { change, dateKey, fromKey, weekday } from './store'
+import { addCardio, change, clearCardio, dateKey, fromKey, weekday } from './store'
 import { CARDIO_AIM, cardioWeek } from './stats'
 import { JOINTS } from './swaps'
 import { easyWeekDue, missedDay } from './today'
@@ -89,24 +88,23 @@ export function Protein({ data, setData, today }) {
 }
 
 // Minutes of walking, cycling and so on, added a tap at a time.
-export function Cardio({ data, setData, today, stopTimer }) {
-  const [kind, setKind] = useState('brisk'), [guided, setGuided] = useState(null) // the day it was started
+export function Cardio({ data, setData, today, start }) {
+  const [kind, setKind] = useState('brisk')
   const { minutes } = cardioWeek(data, today), aim = coach(data, today)?.walk ?? CARDIO_AIM, now = data.cardio[today] ?? { brisk: 0, hard: 0 }, done = now.brisk + now.hard
-  const save = (fn, day = today) => setData((d) => { const { brisk, hard } = d.cardio[day] ?? { brisk: 0, hard: 0 }; return { ...d, cardio: { ...d.cardio, [day]: { ...fn({ brisk, hard }), at: Date.now() } } } })
+  const add = (n) => setData((d) => ({ ...d, cardio: { ...d.cardio, [today]: addCardio(d.cardio[today], { [kind]: n }) } }))
   return (
     <section className="panel checkin">
       <p><b>Cardio this week</b> {minutes >= aim ? 'Goal reached. Well done.' : 'Walking, cycling, stairs: it all counts, and it does not stop your muscles growing.'}</p>
       <div className="progress"><progress max={aim} value={Math.min(minutes, aim)} aria-label="Cardio minutes this week" /><span>{minutes} of {aim} min</span></div>
-      <button className="plain" onClick={() => { stopTimer(); setGuided(today) }}>Guided cardio at home, about 10 min</button>
-      {guided && <Intervals sore={Object.keys(data.sore)} voice={data.voice} onClose={() => setGuided(null)} save={(m) => save((c) => ({ brisk: Math.min(600, c.brisk + m.brisk), hard: Math.min(600, c.hard + m.hard) }), guided)} />}
+      <button className="plain" onClick={start}>Guided cardio at home, about 10 min</button>
       <p>Or add what you did:</p>
       <div className="pair" role="group" aria-label="How hard was it?">
         <button className="plain" aria-pressed={kind === 'brisk'} onClick={() => setKind('brisk')}>Brisk</button>
         <button className="plain" aria-pressed={kind === 'hard'} onClick={() => setKind('hard')}>Hard</button>
       </div>
       <small>{kind === 'brisk' ? 'Brisk: you can talk, but not sing.' : 'Hard: you can only say a few words. These minutes count double.'}</small>
-      <div className="feel">{[10, 20, 30].map((n) => <button key={n} aria-label={`Add ${n} minutes`} onClick={() => save((c) => ({ ...c, [kind]: Math.min(600, c[kind] + n) }))}>+{n} min</button>)}</div>
-      {done > 0 && <div className="row today"><p role="status">Today: {[now.brisk && `${now.brisk} min brisk`, now.hard && `${now.hard} min hard`].filter(Boolean).join(', ')}.</p><button className="plain" onClick={() => save(() => ({ brisk: 0, hard: 0 }))}>Clear today</button></div>}
+      <div className="feel">{[10, 20, 30].map((n) => <button key={n} aria-label={`Add ${n} minutes`} disabled={now[kind] + n > 600} onClick={() => add(n)}>+{n} min</button>)}</div>
+      {done > 0 && <div className="row today"><p role="status">Today: {[now.brisk && `${now.brisk} min brisk`, now.hard && `${now.hard} min hard`].filter(Boolean).join(', ')}.</p><button className="plain" onClick={() => setData((d) => ({ ...d, cardio: { ...d.cardio, [today]: clearCardio() } }))}>Clear today</button></div>}
     </section>
   )
 }

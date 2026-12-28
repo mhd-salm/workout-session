@@ -53,6 +53,8 @@ const LEVELS = {
   sideLunge: { glutes: [0.1, 0.6, 0.9], innerThighs: [0.2, 0.6, 0.9], quads: [0.15, 0.6, 0.85], hamstrings: [0.1, 0.3, 0.4], abs: 0.3 },
   bodyBridge: { glutes: [0.2, 0.65, 0.95], hamstrings: [0.3, 0.55, 0.7], abs: 0.35, lowerBack: [0.1, 0.3, 0.4] },
 
+  feetTogether: { calves: 0.3, abs: 0.2 }, tandem: { calves: 0.4, glutes: 0.3, abs: 0.3 }, oneLeg: { glutes: 0.5, calves: 0.5, quads: 0.3, abs: 0.35 },
+
   // Stretches: the muscles being lengthened, not worked.
   chestStretch: { chest: 0.5, shoulders: 0.4, biceps: 0.3 }, crossArm: { rearShoulders: 0.5, traps: 0.3 }, childPose: { back: 0.5, lowerBack: 0.35, glutes: 0.3 },
   calfStretch: { calves: 0.5 }, hipFlexor: { quads: 0.5 }, toeReach: { hamstrings: 0.5, lowerBack: 0.3, calves: 0.3 }, kneeHug: { glutes: 0.5, lowerBack: 0.4 },

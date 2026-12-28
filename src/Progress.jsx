@@ -1,48 +1,55 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import LineChart from './Chart'
 import Checks from './Checks'
 import Goals from './Goals'
+import { BodyMap } from './Figures'
+import { useToday } from './useToday'
 import { CoachPanel } from './PersonalPlan'
 import { loadText } from './plan'
 import { addPhoto, listPhotos, removePhoto } from './photos'
 import { badges } from './badges'
-import { historyOf, records, streak, trainedDays, volume, weekMuscles } from './stats'
+import { BEST, ENOUGH, historyOf, ownVolume, records, rested, streak, trainedDays, volume, weekMuscles } from './stats'
 import { measuresAt, shapeOf } from './shape'
 import { dateKey, fromKey, weekOf } from './store'
 import WeekReport from './WeekReport'
 import { NAMES, heatColour } from './tension'
 
-const BodyMap = lazy(() => import('./BodyMap'))
 const shortDate = (key) => fromKey(key).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 const amount = (n) => n.toLocaleString('en-GB', { maximumFractionDigits: 1 })
-const ENOUGH = 10 // sets a week for each muscle
+const PARTS = [['overview', 'Overview'], ['muscles', 'Muscles'], ['body', 'Body']]
 
-export default function Progress({ data, setData, lib }) {
-  const today = dateKey(new Date()), all = trainedDays(data)
+export default function Progress({ data, setData, lib, part, setPart }) {
+  const today = useToday(), all = trainedDays(data)
   const now = new Date(), monthAgo = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), recent = all.filter((k) => k >= monthAgo && k <= today)
-  const weeks = streak(data)
+  const weeks = streak(data), own = recent.reduce((n, k) => n + ownVolume(data, lib, k), 0)
   return (
     <>
       <header className="day">
         <h1>Your progress</h1>
         <p>{all.length ? 'What you have done, and what needs more work.' : 'Log your first workout and this page fills up.'}</p>
       </header>
-      <dl className="tiles">
+      <div className="demo-form parts" role="group" aria-label="What to show">{PARTS.map(([id, name]) => <button key={id} className="plain" aria-pressed={part === id} onClick={() => setPart(id)}>{name}</button>)}</div>
+      {part === 'overview' && <><dl className="tiles">
         <div><dt>In a row</dt><dd>{weeks} <small>{weeks === 1 ? 'week' : 'weeks'}</small></dd></div>
         <div><dt>Last 30 days</dt><dd>{recent.length} <small>{recent.length === 1 ? 'workout' : 'workouts'}</small></dd></div>
         <div><dt>30-day total</dt><dd>{amount(recent.reduce((n, k) => n + volume(data, lib, k), 0))} <small>kg</small></dd></div>
       </dl>
-      <div className="panels">
+      {own > 0 && <p className="note">Plus about {amount(own)} kg of your own body weight, from push-ups, squats and the like. An estimate.</p>}</>}
+      <div className="panels" key={part}>
+        {part === 'overview' && <>
         {all.length > 0 && <WeekReport data={data} lib={lib} first={all[0]} />}
         <Goals data={data} setData={setData} lib={lib} today={today} />
         <CoachPanel data={data} setData={setData} today={today} />
-        <WeekMap data={data} lib={lib} />
         <Lifts data={data} lib={lib} />
         {all.length > 0 && <Badges data={data} lib={lib} />}
-        <Checks data={data} setData={setData} today={today} />
-        <Body data={data} setData={setData} today={today} />
         <Calendar trained={new Set(all)} today={today} />
+        </>}
+        {part === 'muscles' && (all.length ? <WeekMap data={data} lib={lib} /> : <section className="panel"><h2>Muscles this week</h2><p>Log a workout and a body map shows what you trained and what still needs rest.</p></section>)}
+        {part === 'body' && <>
+        <Body data={data} setData={setData} today={today} />
+        <Checks data={data} setData={setData} today={today} />
         <Photos />
+        </>}
       </div>
     </>
   )
@@ -50,14 +57,14 @@ export default function Progress({ data, setData, lib }) {
 
 function WeekMap({ data, lib }) {
   const sets = useMemo(() => weekMuscles(data, lib), [data, lib])
-  const heat = useMemo(() => Object.fromEntries(Object.keys(NAMES).map((m) => [m, Math.min(1, (sets[m] ?? 0) / ENOUGH)])), [sets])
+  const heat = useMemo(() => Object.fromEntries(Object.keys(NAMES).map((m) => [m, Math.min(1, (sets[m] ?? 0) / BEST)])), [sets])
   const shape = useMemo(() => shapeOf(measuresAt(data.body)), [data.body])
-  const missed = Object.keys(NAMES).filter((m) => heat[m] < 0.3)
+  const state = useMemo(() => rested(data, lib), [data, lib]), of = (x) => Object.keys(NAMES).filter((m) => state[m] === x).map((m) => NAMES[m].toLowerCase()).join(', ')
   return (
     <section className="panel">
       <h2>Muscles this week</h2>
-      <p>The last 7 days. Aim for about {ENOUGH} sets on each muscle.</p>
-      <Suspense fallback={<div className="demo-loading">Loading your body map…</div>}><BodyMap heat={heat} shape={shape} label="Body map of the muscles you trained this week. The list below has the same information." /></Suspense>
+      <p>Sets in the last 7 days. About {ENOUGH} keep a muscle in shape, and {BEST} or more build it best.</p>
+      <BodyMap heat={heat} shape={shape} label="Body map of the muscles you trained this week. The list below has the same information." />
       <ul className="tension">
         {Object.entries(NAMES).map(([m, name]) => (
           <li key={m} title={`${name}: about ${Math.round(sets[m] ?? 0)} sets`}>
@@ -65,7 +72,9 @@ function WeekMap({ data, lib }) {
           </li>
         ))}
       </ul>
-      {missed.length > 0 && missed.length < Object.keys(NAMES).length && <p><b>Needs more work:</b> {missed.map((m) => NAMES[m].toLowerCase()).join(', ')}.</p>}
+      <h3>Rested or not</h3>
+      <p>{of('resting') && <><b>Still resting:</b> {of('resting')}. </>}{of('nearly') && <><b>Nearly ready:</b> {of('nearly')}. </>}{of('resting') || of('nearly') ? 'Everything else is ready to train.' : 'Everything is ready to train.'}</p>
+      <small>Based on how many sets you did and how long ago. How you feel matters more.</small>
       <small>Helping muscles count as part of a set, so these are estimates.</small>
     </section>
   )
@@ -79,7 +88,7 @@ function Badges({ data, lib }) {
       {tracks.map((t) => (
         <div className="track" key={t.id}>
           <p><b>{t.name}</b> {t.next ? `${amount(Math.round(t.value))} of ${amount(t.next)} for the next` : 'Every badge earned'}</p>
-          <ul>{t.steps.map((s) => <li key={s} className={s <= t.value ? 'won' : undefined}><span aria-hidden="true">{s <= t.value ? '✓ ' : ''}{short(s)}</span><span className="unseen">{amount(s)}, {s <= t.value ? 'earned' : 'not yet'}</span></li>)}</ul>
+          <ul>{t.steps.filter((s) => s <= t.value || s === t.next).map((s) => <li key={s} className={s <= t.value ? 'won' : undefined}><span aria-hidden="true">{s <= t.value ? '✓ ' : ''}{short(s)}</span><span className="unseen">{amount(s)}, {s <= t.value ? 'earned' : 'not yet'}</span></li>)}</ul>
         </div>
       ))}
       <small>Weeks in a row shows your best run so far.</small>
@@ -139,7 +148,7 @@ function Body({ data, setData, today }) {
     <section className="panel">
       <h2>Your body</h2>
       <p>{shape ? 'The figure takes your shape here and in every exercise. Changes are drawn a little larger than life, so you can see them.' : 'Add your measurements and the figure takes your shape, here and in every exercise.'}</p>
-      <Suspense fallback={<div className="demo-loading">Loading your figure…</div>}><BodyMap shape={shape} label={`Figure in your shape${day ? ` on ${shortDate(day)}` : ''}. The numbers below have the same information.`} /></Suspense>
+      <BodyMap shape={shape} label={`Figure in your shape${day ? ` on ${shortDate(day)}` : ''}. The numbers below have the same information.`} />
       {keys.length > 1 && (
         <label className="field through">{shortDate(day)}{at === keys.length - 1 ? ', latest' : at === 0 ? ', first' : ''}
           <input type="range" min="0" max={keys.length - 1} value={at} aria-valuetext={shortDate(day)} onChange={(e) => setPicked(+e.target.value)} />

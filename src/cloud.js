@@ -1,11 +1,14 @@
 // Keeps the log in step between devices through Supabase, once cloud-config.js is filled in.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SUPABASE_KEY, SUPABASE_URL } from './cloud-config.js'
-import { checkData, mergeBackup, stable } from './store.js'
+import { blank, checkData, mergeBackup, sessionDone, stable } from './store.js'
 
 export const cloudReady = !!(SUPABASE_URL && SUPABASE_KEY)
 let client
-const connect = () => (client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(SUPABASE_URL, SUPABASE_KEY)))
+const connect = () => (client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(SUPABASE_URL, SUPABASE_KEY)).catch((e) => { client = null; throw e })) // so the next try downloads it again
+// Whose log this device holds, so signing in to another account never mixes the two unasked.
+const OWNER = 'gym.account'
+const owner = (id) => { try { if (id) localStorage.setItem(OWNER, id); return localStorage.getItem(OWNER) } catch { return null } }
 
 // Fetches the saved log, combines it with this device's, and stores the result if it changed anything.
 export async function syncOnce(db, userId, getData, setData) {
@@ -23,7 +26,7 @@ export async function syncOnce(db, userId, getData, setData) {
 
 export function useCloud(data, setData) {
   const [user, setUser] = useState(null)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(''), [other, setOther] = useState(false)
   const latest = useRef(data), busy = useRef(false), again = useRef(false)
   latest.current = data
   const id = user?.id
@@ -41,6 +44,9 @@ export function useCloud(data, setData) {
 
   const sync = useCallback(async () => {
     if (!id) return
+    const was = owner(), log = latest.current
+    if (was && was !== id && Object.values(log.sessions).some((s) => sessionDone(s))) { setOther(true); setStatus('Waiting for your choice.'); return }
+    setOther(false)
     if (busy.current) { again.current = true; return }
     busy.current = true
     try {
@@ -49,6 +55,7 @@ export function useCloud(data, setData) {
         setStatus('Syncing…')
         await syncOnce(await connect(), id, () => latest.current, setData)
       } while (again.current)
+      owner(id)
       setStatus('Synced')
     } catch {
       setStatus('Could not sync. Your log is safe on this device and will sync later.')
@@ -65,7 +72,8 @@ export function useCloud(data, setData) {
   }, [sync])
 
   return {
-    email: user?.email, status, sync,
+    email: user?.email, status, sync, other: other && !!user,
+    choose: (keep) => { owner(id); setOther(false); if (keep) sync(); else setData(blank()) },
     signIn: async (email) => {
       const { error } = await (await connect()).auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } })
       if (error) throw error

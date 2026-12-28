@@ -7,7 +7,13 @@ import react from '@vitejs/plugin-react'
 // The page itself comes from the internet when it can, so updates arrive on the next visit. A new worker waits
 // until the old pages are closed, because an open page may still need files from its own version.
 const worker = (files, version) => `const CACHE = 'gym-${version}', FILES = ${JSON.stringify(files)}
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))))
+// The name of a built file changes with what is in it, so one with the same name is copied from the last version instead of downloaded again.
+const add = async (c, f) => {
+  const built = f.startsWith('assets/'), old = built && await caches.match(f, { ignoreVary: true }), res = old || await fetch(new Request(f, built ? {} : { cache: 'reload' }))
+  if (!res.ok) throw new Error(f)
+  await c.put(f, res)
+}
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => add(c, f))))))
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('gym-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())))
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return

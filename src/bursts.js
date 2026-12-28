@@ -30,5 +30,5 @@ export function stepsOf(level, sore = []) {
 }
 export const lengthOf = (level) => Math.round(stepsOf(level).reduce((n, s) => n + s.seconds, 0) / 60)
 
-// Whole minutes for the cardio log. The bursts are hard and the marches between them brisk; warming up and cooling down do not count.
-export const minutesFor = ({ work = 0, easy = 0 }) => ({ hard: Math.round(work / 60), brisk: Math.round(easy / 60) })
+// Whole minutes for the cardio log. Only the bursts count, because the marches between them are meant to be easy.
+export const minutesFor = ({ work = 0 }) => ({ hard: Math.round(work / 60) })

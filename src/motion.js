@@ -5,7 +5,7 @@
 //   say     what to tell the person during the lift, the lower and the pause
 //   swing   continuous back and forth, seconds for a full cycle
 //   loop    continuous circle, seconds per turn
-//   hold    a still position; relax for a stretch
+//   hold    a still position; relax for a stretch, balance for standing steady
 const PRESS = { first: 'lift', lift: 0.8, lower: 1.9, top: 0.5, rest: 0.45, say: ['Press up', 'Lower slowly', 'Hold'] }
 const PUSH = { first: 'lower', lift: 0.75, lower: 1.8, top: 0.35, rest: 0.5, say: ['Push up', 'Lower slowly', 'Hold'] }
 const ROW = { first: 'lift', lift: 0.75, lower: 1.7, top: 0.7, rest: 0.45, say: ['Pull', 'Lower slowly', 'Squeeze'] }
@@ -13,6 +13,7 @@ const CURL = { first: 'lift', lift: 0.8, lower: 2.1, top: 0.45, rest: 0.45, say:
 const SQUAT = { first: 'lower', lift: 0.9, lower: 1.8, top: 0.4, rest: 0.55, say: ['Stand up', 'Lower slowly', 'Hold'] }
 const BRIDGE = { first: 'lift', lift: 0.75, lower: 1.7, top: 1, rest: 0.45, say: ['Push your hips up', 'Lower slowly', 'Squeeze'] }
 const STRETCH = { hold: true, relax: true }
+const STEADY = { hold: true, balance: true }
 
 export const MOTION = {
   floorPress: PRESS, squeezePress: PRESS, shoulderPress: PRESS, easyFloorPress: PRESS, easyPress: PRESS,
@@ -35,7 +36,7 @@ export const MOTION = {
   catCow: { first: 'lower', lift: 2.2, lower: 2.2, top: 0.4, rest: 0.4, say: ['Round up', 'Let it dip', 'Hold'] },
   ankleRock: { first: 'lower', lift: 1.1, lower: 1.4, top: 0.5, rest: 0.2, say: ['Ease back', 'Knee over toes', 'Stretch'] },
   march: { first: 'lift', lift: 0.68, lower: 0.72, top: 0.04, rest: 0.04 },
-  legSwing: { swing: 2 },
+  legSwing: { swing: 2 }, feetTogether: STEADY, tandem: STEADY, oneLeg: STEADY,
   widePushUp: PUSH, pikePushUp: PUSH,
   plankReach: { first: 'lift', lift: 1.1, lower: 1.3, top: 0.6, rest: 0.4, say: ['Reach forward', 'Return slowly', 'Hold still'] },
   mountainClimber: { first: 'lift', lift: 0.85, lower: 0.85, top: 0.05, rest: 0.1 },
@@ -100,7 +101,7 @@ export function motionAt(id, s) {
   const speed = m.loop ? 0 : (position(m, Math.min(length, s + 0.02)) - position(m, Math.max(0, s - 0.02))) / 0.04
   if (m.loop || m.swing || m.hold) {
     const wave = 0.5 - 0.5 * Math.cos((2 * Math.PI * s) / length)
-    return { t, speed, breath: wave, phase: '', cue: m.relax ? (s < length / 2 ? 'Breathe in' : 'Breathe out, relax') : m.hold ? (s < length / 2 ? 'Breathe in, stay tight' : 'Breathe out, stay tight') : '' }
+    return { t, speed, breath: wave, phase: '', cue: m.balance ? 'Stand tall, keep breathing' : m.relax ? (s < length / 2 ? 'Breathe in' : 'Breathe out, relax') : m.hold ? (s < length / 2 ? 'Breathe in, stay tight' : 'Breathe out, stay tight') : '' }
   }
   // Breathe in on the way down and out on the way up.
   const breath = m.first === 'lift' ? 1 - t : t

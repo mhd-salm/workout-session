@@ -15,6 +15,7 @@
         paint.data = data = data || {}
         root.dataset.mode = data.mode === 'light' || data.mode === 'dark' ? data.mode : dark.matches ? 'dark' : 'light'
         root.dataset.colour = data.colour || 'blue'
+        root.style.background = root.dataset.mode === 'dark' ? '#0c0e14' : '#f3f4f7'
         document.querySelector('meta[name=theme-color]').content = root.dataset.mode === 'dark' ? '#0c0e14' : '#f3f4f7'
         dark.onchange = function () { paint(paint.data) }
       }
@@ -23,7 +24,8 @@
     <title>Gym: five days at home</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- An outline while the app loads. React replaces it. -->
+    <div id="root"><style>.wait{max-width:40rem;margin:0 auto;padding:1rem;display:grid;gap:.75rem;font:1rem system-ui,sans-serif}.wait i{display:block;border-radius:20px;background:#8883}</style><div class="wait" role="status" aria-label="Loading your workout"><i style="height:4.5rem"></i><i style="height:16rem"></i><i style="height:4.5rem"></i><i style="height:4.5rem"></i></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

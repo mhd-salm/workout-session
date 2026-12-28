@@ -126,7 +126,7 @@ export function coach(data, today = dateKey(new Date())) {
     a, ...stage, stage: now.id, from: now.from, week, done, weight, startWeight: now.weight, rate, milestone, weeksLeft, path, ready: ready && next !== now.id ? next : null,
     // Weight every week. The tape measure only every four, because it changes slowly.
     due: a.adult && sinceWeighed >= 7, sinceWeighed, trainedSince, tapeDue: a.adult && (!waistKey || daysBetween(waistKey, today) >= 28),
-    advice: advise({ id: now.id, stage, rate, done, day, a, data, now }), food: food(now.id, a, weight), walk: walkTarget(stage, week),
+    advice: advise({ id: now.id, stage, rate, done, day, a, data, now }), food: food(now.id, a, weight), walk: a.adult || now.id === 'start' ? walkTarget(stage, week) : walkTarget({ walk: YOUNG }, week),
   }
 }
 
@@ -164,6 +164,8 @@ export function proteinFor(data, today) {
   return c?.a.adult ? [1.2, 1.6].map((x) => Math.round((Math.min(c.weight, c.a.range[1]) * x) / 5) * 5) : null
 }
 const walkTarget = (stage, week) => Math.min(stage.walk, 60 + 30 * (week - 1))
+// Children and teenagers need an hour a day, which adds up to more than adults (WHO, 2020).
+const YOUNG = 420
 // The stage on one day and how long it had been going, which `library` uses to set the sets.
 export function stageOn(plan, day) {
   const s = plan?.stages.findLast((x) => x.from <= day)

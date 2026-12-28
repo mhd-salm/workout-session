@@ -35,7 +35,7 @@ Then open http://localhost:5173.
 2. Under Authentication, URL Configuration, set the Site URL to where the app is hosted
 3. Put the project URL and publishable key in `src/cloud-config.js`. Never use the secret key
 
-Then sign in from History with an emailed link.
+Then sign in from Settings with an emailed link.
 
 ## Change the plan
 
